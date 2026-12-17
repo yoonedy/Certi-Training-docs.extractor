@@ -11,8 +11,8 @@
 - /api/weather  : Open-Meteo 현재 기온 (10분 캐시)
 - /api/stocks   : Yahoo Finance 시세 (5분 캐시)
 
-엑셀·공지·식단표 폴더는 SharePoint 문서 라이브러리를 OneDrive로 동기화한 로컬 경로를 지정하면
-SharePoint에 올리는 즉시 TV에 반영된다.
+일정 엑셀 · 사내소식.xlsx · 식단표 폴더는 모두 바탕화면의 sourceData 폴더(config.json source_dir)에서 읽는다.
+인터넷이 없는 TV PC에서는 config.json 의 "internet": false 로 두면 날씨·뉴스·주가를 숨긴다.
 """
 import calendar
 import datetime as dt
@@ -20,6 +20,7 @@ import email.utils
 import html
 import json
 import mimetypes
+import os
 import re
 import sys
 import threading
@@ -31,6 +32,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+# 설치 묶음(install_offline)에 든 파이썬은 스크립트 폴더를 자동으로 안 찾으므로 직접 넣어 줌
+for _p in (ROOT, ROOT / "pylib"):
+    if _p.is_dir() and str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 STATIC = ROOT / "static"
 CONFIG_PATH = ROOT / "config.json"
 EXCEL_EPOCH = dt.date(1899, 12, 30)
@@ -57,11 +62,34 @@ COLUMNS = {
 
 
 def load_config():
-    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    global SOURCE_DIR
+    SOURCE_DIR = find_source_dir(cfg.get("source_dir", "~/Desktop/sourceData"))
+    return cfg
+
+
+SOURCE_DIR = None
+
+
+def find_source_dir(setting):
+    """현황판 자료 폴더(sourceData). 설정 경로에 없으면 흔한 바탕화면 위치들과 이 프로그램 옆 폴더를 차례로 찾아봄
+    (PC마다 사용자 이름·바탕화면 위치가 달라도 설정을 안 고쳐도 되게)"""
+    first = Path(os.path.expandvars(os.path.expanduser(setting)))
+    name = first.name or "sourceData"
+    home, env = Path.home(), os.environ
+    candidates = [first, home / "Desktop" / name, home / "바탕 화면" / name, home / "OneDrive" / "Desktop" / name,
+                  home / "OneDrive" / "바탕 화면" / name, ROOT.parent / name, ROOT / name]
+    if env.get("PUBLIC"):
+        candidates.append(Path(env["PUBLIC"]) / "Desktop" / name)
+    return next((c for c in candidates if c.is_dir()), first)
 
 
 def resolve(path_str):
-    p = Path(path_str)
+    """{source} = 자료 폴더(sourceData). ~ 와 %USERPROFILE% 같은 표시도 풀어 줌. 상대 경로는 이 프로그램 폴더 기준"""
+    s = str(path_str)
+    if "{source}" in s:
+        s = s.replace("{source}", str(SOURCE_DIR or find_source_dir("~/Desktop/sourceData")))
+    p = Path(os.path.expandvars(os.path.expanduser(s)))
     return p if p.is_absolute() else ROOT / p
 
 
@@ -156,6 +184,11 @@ def newest_match(path_str):
 
 def get_schedule(cfg):
     path = newest_match(cfg["excel_path"])
+    if not path.exists() and path.parent.is_dir():
+        # 파일 이름이 Schedule…가 아니어도: 자료 폴더의 엑셀 중 사내소식이 아닌 가장 최근 것
+        hits = [f for f in path.parent.glob("*.xls*") if f.is_file() and not f.name.startswith(("~$", "사내소식"))]
+        if hits:
+            path = max(hits, key=lambda f: f.stat().st_mtime)
     if not path.exists():
         return {"error": f"엑셀 파일 없음: {path}", "projects": []}
     mtime = path.stat().st_mtime
@@ -220,7 +253,7 @@ def _notices_from_folder(folder):
 
 def _notices_from_excel(src):
     """Power Automate가 메일을 한 줄씩 쌓는 엑셀 (받은 시간 · 제목 · 보낸 사람 · [받는 사람] · [본문])"""
-    path = resolve(src["path"])
+    path = newest_match(src["path"])
     if not path.is_file():
         return []
     if path.suffix.lower() == ".xlsb":
@@ -283,9 +316,9 @@ def get_notices(cfg, limit=8):
     stats = {}  # 브라우저에서 /api/notices 를 열면 몇 건 읽고 몇 건 걸렀는지 보임 (점검용)
     src = (cfg.get("notices_excel") or {}).get("path")
     if src:
-        stats["excel"] = str(resolve(src))
-        if not resolve(src).is_file():
-            stats["error"] = "사내소식 엑셀을 찾지 못함 (경로·OneDrive 동기화 확인)"
+        stats["excel"] = str(newest_match(src))
+        if not newest_match(src).is_file():
+            stats["error"] = "사내소식 엑셀을 찾지 못함 (sourceData 폴더에 사내소식.xlsx를 넣어 주세요)"
         else:
             try:
                 items += _notices_from_excel(cfg["notices_excel"])
@@ -420,7 +453,7 @@ def get_menu(cfg):
         weekly["crop"] = table_crop(base / weekly["rel"])
     out = {"weekly": weekly, "dir": "; ".join(str(f) for f in folders) or str(resolve(cfg["menu_weekly_dir"]))}
     if not any(f.is_dir() for f in folders):
-        out["error"] = "식단표 폴더를 찾지 못함 (경로·OneDrive 동기화 확인)"
+        out["error"] = "식단표 폴더를 찾지 못함 (sourceData 안에 '식단표' 폴더를 만들어 주세요)"
     elif not weekly:
         out["error"] = "식단표 폴더에 이미지(png·jpg)가 아직 없음 · " + " / ".join(f"{f.name}: {folder_summary(f)}" for f in folders)
     if weekly and cfg.get("menu_ocr", {}).get("enabled", True):
@@ -713,7 +746,9 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/api/config":
             keys = ("rotation_seconds", "board_page_seconds", "board_scroll", "touch_hold_seconds", "refresh_minutes", "notices_refresh_hours", "imminent_days", "load_high",
                     "load_extreme", "sites", "aliases", "weather")
-            return self.send_json({k: cfg.get(k) for k in keys})
+            out = {k: cfg.get(k) for k in keys}
+            out["internet"] = cfg.get("internet", True) is not False
+            return self.send_json(out)
         if p == "/api/schedule":
             return self.send_json(get_schedule(cfg))
         if p == "/api/today":
@@ -731,6 +766,8 @@ class Handler(SimpleHTTPRequestHandler):
             if "debug" in url.query:  # /api/menu?debug=1 : 최근 그림들이 식단표로 인정됐는지 (점검용)
                 return self.send_json(menu_debug(cfg))
             return self.send_json(get_menu(cfg))
+        if p in ("/api/news", "/api/weather", "/api/stocks") and cfg.get("internet", True) is False:
+            return self.send_json({"error": "인터넷 기능 꺼짐 (config.json internet: false)", "items": []})
         if p == "/api/news":
             feed = urllib.parse.parse_qs(url.query).get("feed", [""])[0]
             src = cfg.get("news", {}).get(feed)
@@ -780,7 +817,17 @@ def main():
     if "--check-news" in sys.argv:
         return check_news(cfg)
     port = int(cfg.get("port", 8080))
+    menu_dir = resolve(cfg["menu_weekly_dir"])
+    if SOURCE_DIR and SOURCE_DIR.is_dir() and "*" not in menu_dir.name and not menu_dir.exists():
+        try:
+            menu_dir.mkdir(parents=True)  # 식단표 폴더가 없으면 만들어 둠 (사진만 넣으면 되게)
+        except OSError:
+            pass
     print(f"TV 대시보드: http://localhost:{port}")
+    print(f"자료 폴더(sourceData): {SOURCE_DIR}" + ("" if SOURCE_DIR and SOURCE_DIR.is_dir() else "  ← 폴더가 없어요! 바탕화면에 sourceData 폴더를 만들어 주세요"))
+    for label, path in (("일정 엑셀", newest_match(cfg["excel_path"])), ("사내 공지 엑셀", newest_match((cfg.get("notices_excel") or {}).get("path", ""))),
+                        ("식단표 폴더", resolve(cfg["menu_weekly_dir"]))):
+        print(f"  {label}: {path}  {'OK' if path.exists() else '← 없음'}")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 

@@ -6,7 +6,7 @@
   const params = new URLSearchParams(location.search);
   const SVG_NS = "http://www.w3.org/2000/svg";
   const W = 1920, H = 1080;
-  let CFG = null;
+  let CFG = null, OFFLINE = false;
 
   // ───────────────────────── 공통
 
@@ -574,6 +574,7 @@
       noticeError = (d.stats && d.stats.error) || "";
       noticeIdx = Math.min(noticeIdx, Math.max(0, notices.length - 1));
       renderNotice();
+      if (OFFLINE) renderEconomy();
     } catch (e) {
       $("notice-body").innerHTML = emptyHTML("연결 오류", e.message);
     }
@@ -587,7 +588,7 @@
     el.innerHTML = `<div class="notice-main"><div class="subj">${esc(n.subject)}</div>
       <div class="meta">${esc(n.from)} · ${fmtWhen(n.received)}</div>
       <div class="text">${esc(n.body)}</div></div>
-      <ul class="notice-list" id="notice-list">${notices.slice(0, 6).map((m, k) => `<li class="${k === noticeIdx ? "on" : ""}"><span>${esc(m.subject)}</span><span class="d">${fmtWhen(m.received)}</span></li>`).join("")}</ul>`;
+      <ul class="notice-list" id="notice-list">${notices.slice(0, OFFLINE ? 8 : 6).map((m, k) => `<li class="${k === noticeIdx ? "on" : ""}"><span>${esc(m.subject)}</span><span class="d">${fmtWhen(m.received)}</span></li>`).join("")}</ul>`;
     fitList($("notice-list"));
   }
 
@@ -635,6 +636,11 @@
   }
 
   function renderEconomy() {
+    if (OFFLINE) { // 인터넷이 없으면 하단 바에 경제뉴스 대신 사내 공지 제목을 돌려 보여줌
+      const m = notices[econIdx % (notices.length || 1)];
+      $("econ-ticker").innerHTML = m ? `<span>${esc(m.subject)}<small>${fmtWhen(m.received)}</small></span>` : "";
+      return;
+    }
     const n = econ[econIdx % (econ.length || 1)];
     $("econ-ticker").innerHTML = n
       ? `<span>${esc(n.title)}<small>${esc(n.source)}</small></span>`
@@ -860,6 +866,11 @@
     addEventListener("resize", fitStage);
     fitStage();
     CFG = await getJSON("/api/config");
+    OFFLINE = CFG.internet === false;
+    if (OFFLINE) { // 인터넷 없는 TV PC: 날씨·뉴스·주가 칸을 숨기고 사내 공지·식단을 크게
+      document.body.classList.add("offline");
+      $("econ-ticker").previousElementSibling.textContent = "공지";
+    }
 
 
     drawBaseMap();
@@ -868,8 +879,9 @@
     setInterval(tickClock, 10000);
 
     const refresh = () => {
-      loadSchedule(); loadMemo(); loadMenu(); loadWeather(); loadStocks(); loadToday();
-      loadNews("abb", "abb-news", 8); loadEconomy();
+      loadSchedule(); loadMemo(); loadMenu(); loadToday();
+      if (OFFLINE) return;
+      loadWeather(); loadStocks(); loadNews("abb", "abb-news", 8); loadEconomy();
     };
     refresh();
     setInterval(refresh, (CFG.refresh_minutes || 5) * 60000);
@@ -878,7 +890,9 @@
     setInterval(loadNotices, (CFG.notices_refresh_hours || 6) * 3600000);
     setInterval(() => {
       if (notices.length > 1) { noticeIdx = (noticeIdx + 1) % Math.min(notices.length, 6); renderNotice(); }
-      if (econ.length > 1) { econIdx = (econIdx + 1) % econ.length; renderEconomy(); }
+      const tick = OFFLINE ? notices.length : econ.length;
+      if (tick > 1) { econIdx = (econIdx + 1) % tick; renderEconomy(); }
+      else if (OFFLINE) renderEconomy();
     }, 8000);
 
     // 매일 새벽 4시 전체 새로고침 (코드·설정 변경 반영, 메모리 정리)

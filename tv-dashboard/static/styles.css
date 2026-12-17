@@ -1,3 +1,6 @@
+/* 글꼴은 프로그램 안에 들어 있음 (인터넷 없는 PC에서도 같은 모양) — Pretendard, SIL OFL */
+@font-face { font-family: "Pretendard Variable"; font-weight: 45 920; font-style: normal; font-display: swap;
+  src: url("fonts/PretendardVariable.woff2") format("woff2-variations"), url("fonts/PretendardVariable.woff2") format("woff2"); }
 :root {
   --red: #e30613;
   --imminent: #e3263b;
@@ -306,3 +309,12 @@ body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: anti
 .td-chip b { font-size: 18px; font-weight: 800; }
 .td-chip b.air { background: none; padding: 0; }
 .td-chip small { font-size: 12px; color: var(--ink-3); }
+
+/* ───────── 인터넷 없는 TV PC (config.json "internet": false): 날씨·뉴스·주가 숨김, 사내 공지를 크게 ───────── */
+body.offline #hdr-weather, body.offline #p-abb, body.offline #p-econ, body.offline .td-weather, body.offline #stocks { display: none; }
+body.offline .info-col:first-child { grid-template-rows: 1fr; }
+body.offline .td-date { border-right: 0; }
+body.offline .notice-main .subj { font-size: 30px; }
+body.offline .notice-main .text { -webkit-line-clamp: 7; font-size: 19px; }
+body.offline .notice-list li { font-size: 20px; padding: 11px 12px; }
+body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }

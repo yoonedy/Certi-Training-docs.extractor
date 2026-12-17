@@ -29,6 +29,23 @@ TV PC(Windows)에서는 `start_tv.bat` 바로가기를 시작 프로그램에 �
 - `?today=2026-10-19` : 기준일을 바꿔서 보기
 - `?page=2&board=3` : 현황판 3장에 고정
 
+## 인터넷 없는 TV PC에 설치 (sourceData 폴더 방식)
+
+TV PC에 인터넷·OneDrive가 없으면 자료를 직접 넣어 주는 방식으로 쓴다.
+
+1. 인터넷 되는 PC에서 `bash tools/build_offline.sh` → `tv-dashboard-offline.zip` (파이썬·부품 포함, 설치 필요 없음)
+2. TV PC 아무 곳(예: `C:\tv-dashboard`)에 압축 풀기 → `start_tv.bat` 실행. 재부팅 때 자동으로 켜지게 하려면 `install_autostart.bat` 한 번 실행
+3. 자료는 **바탕화면 `sourceData` 폴더**에서 읽는다 (`config.json`의 `source_dir`, 경로 안 `{source}`)
+
+| 무엇 | 넣을 곳 | 반영 |
+|---|---|---|
+| 일정 엑셀 | `sourceData\Schedule*.xlsx` (이름이 달라도 사내소식이 아닌 가장 최근 엑셀) | 5분 안 |
+| 사내 공지 | `sourceData\사내소식.xlsx` (Power Automate가 쌓는 파일을 복사해 덮어쓰기) | 1시간 안 |
+| 주간 식단표 | `sourceData\식단표\` 에 그림(png·jpg) — 가장 최근 것 표시 (폴더가 없으면 서버가 만듦) | 5분 안 |
+
+`"internet": false`면 날씨·뉴스·주가를 숨기고 사내 공지를 크게, 하단 바에는 공지 제목을 돌려 보여준다. 인터넷이 되는 PC면 `true`.
+서버 창에 자료 폴더와 세 파일을 찾았는지(OK / 없음)가 표시된다.
+
 ## 엑셀 연동
 
 `config.json`의 `excel_path`에 스케줄 파일 경로를 넣는다. `…/현황판/Schedule*.xls*`처럼 `*`를 쓰면 맞는 파일 중 가장 최근에 저장된 것을 쓴다 (파일 이름의 날짜가 바뀌어도 그대로 동작, 엑셀 임시 파일 `~$…`은 제외). 파일이 저장되면(수정시각 변경) 다음 새로고침(`refresh_minutes`, 기본 5분) 때 자동 반영되고, 상단 LAST UPDATE에 엑셀 저장 시각이 나온다.
