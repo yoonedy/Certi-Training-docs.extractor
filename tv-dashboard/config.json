@@ -16,8 +16,9 @@
     "sheet": ""
   },
   "notices_filter": {
-    "comment": "진짜 전체공지만 보이게. 받는 사람+참조가 min_recipients명 이상이거나 require_to(전 직원 배포 목록) 주소로 온 메일만. 패턴은 대소문자 무시 정규식",
+    "comment": "진짜 전체공지만 보이게. 받는 사람+참조가 min_recipients명(15명) 이상인 메일만 (예외: require_to 전 직원 배포 목록으로 온 메일). 받는 사람 정보가 없는 메일은 allow_unknown_recipients가 true일 때만. 패턴은 대소문자 무시 정규식",
     "min_recipients": 15,
+    "allow_unknown_recipients": false,
     "require_to": ["KR-ALL-AU-AUEN@abb.com"],
     "exclude_from": ["no-?reply", "do-?not-?reply", "office365", "PowerPlatform", "abby@", "ims\\.service", "notification", "digest"],
     "exclude_subject": ["sent a message", "Daily Digest", "^Action required", "^Reminder", "research invitation", "IMS Notification",

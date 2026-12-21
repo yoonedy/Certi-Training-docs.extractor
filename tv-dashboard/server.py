@@ -344,19 +344,21 @@ def recipients(n):
 
 def is_notice(n, rules):
     """진짜 전체공지인지:
-    (1) 받는 사람 조건 — require_to 주소(전 직원 배포 목록)가 있거나, 받는 사람+참조가 min_recipients명 이상
-        (둘 다 설정하면 하나만 맞아도 통과. 받는사람·참조 열을 만들기 전에 쌓인 메일처럼
-        받는 사람 정보가 아예 없으면 이 조건은 건너뜀)
+    (1) 받는 사람 조건 (가장 먼저 봄) — 받는 사람+참조가 min_recipients명(15명) 이상이어야 통과.
+        예외: require_to 주소(전 직원 배포 목록)로 온 메일. 받는 사람 정보가 아예 없는 메일은
+        allow_unknown_recipients가 true일 때만 통과 (기본 false → 제목에 [안내]가 있어도 개인 메일은 안 보임)
     (2) 자동 알림·회신·테스트 같은 보낸 사람/제목 패턴은 제외 (3) include_subject가 있으면 그중 하나는 맞아야 함"""
     find = lambda pats, text: any(re.search(p, text or "", re.I) for p in pats)
     need = rules.get("require_to") or []
     min_n = int(rules.get("min_recipients") or 0)
     rcpt = recipients(n)
     count = n.get("rcpt_count") or len(rcpt)  # 지메일로 온 공지는 주소 대신 받는 사람 수만 옴
-    if count and (need or min_n):
-        to_list = n.get("all_list") or (need and find([re.escape(a) for a in need], ";".join(rcpt)))
-        many = min_n and count >= min_n
-        if not (to_list or many):
+    to_list = n.get("all_list") or (need and find([re.escape(a) for a in need], ";".join(rcpt)))
+    if min_n and not to_list:
+        if not count:
+            if not rules.get("allow_unknown_recipients", False):
+                return False
+        elif count < min_n:
             return False
     if find(rules.get("exclude_from", []), n.get("from", "")):
         return False
