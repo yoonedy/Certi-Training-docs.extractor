@@ -1126,4 +1126,16 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as e:
+        if getattr(e, "winerror", None) == 10048 or e.errno in (98, 48, 10048):
+            print("\n[오류] 8080 포트를 이미 다른 프로그램(예: 예전에 켠 현황판)이 쓰고 있어요. 그 창을 닫고 다시 실행해 주세요.")
+        else:
+            raise
+    except Exception:
+        import traceback
+        msg = traceback.format_exc()
+        (ROOT / "data").mkdir(exist_ok=True)
+        (ROOT / "data" / "error.log").write_text(msg, encoding="utf-8")
+        print("\n[오류] 현황판 서버가 멈췄어요. 이 창을 사진으로 찍어 보내 주세요.\n" + msg)
