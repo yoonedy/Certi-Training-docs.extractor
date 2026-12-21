@@ -318,3 +318,9 @@ body.offline .notice-main .subj { font-size: 30px; }
 body.offline .notice-main .text { -webkit-line-clamp: 7; font-size: 19px; }
 body.offline .notice-list li { font-size: 20px; padding: 11px 12px; }
 body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
+/* 팀 메모 (입력 화면에서 작성) — 사내 공지 칸 맨 위 고정 */
+.team-memo { flex: none; display: flex; gap: 14px; align-items: flex-start; background: #fff6d6; border: 1px solid #f3dc8a;
+  border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+.team-memo b { flex: none; background: #f2b705; color: #3a2c00; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 6px; margin-top: 2px; }
+.team-memo p { font-size: 20px; font-weight: 700; line-height: 1.45; color: #3a2c00; display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }

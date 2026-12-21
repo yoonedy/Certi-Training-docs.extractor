@@ -12,3 +12,5 @@ data/memo.txt
 preview/
 python/
 pylib/
+secret.json
+data/mail_notices.json

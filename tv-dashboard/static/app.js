@@ -580,12 +580,20 @@
     }
   }
 
+  // 팀 메모: 입력 화면(/edit)에서 쓴 글이 사내 공지 칸 맨 위에 고정
+  let teamMemo = "";
+  async function loadTeamMemo() {
+    try { teamMemo = ((await getJSON("/api/teammemo")).text || "").trim(); } catch (e) { /* 그대로 둠 */ }
+    renderNotice();
+  }
+
   function renderNotice() {
     const el = $("notice-body");
+    const memo = teamMemo ? `<div class="team-memo"><b>팀 메모</b><p>${esc(teamMemo).replace(/\n/g, "<br>")}</p></div>` : "";
     $("notice-count").textContent = notices.length ? `최근 ${notices.length}건` : "";
-    if (!notices.length) { el.innerHTML = emptyHTML("전체공지", noticeError || "새 전체공지 메일이 오면 여기에 모여서 표시돼요"); return; }
+    if (!notices.length) { el.innerHTML = memo + emptyHTML("전체공지", noticeError || "새 전체공지 메일이 오면 여기에 모여서 표시돼요"); return; }
     const n = notices[noticeIdx];
-    el.innerHTML = `<div class="notice-main"><div class="subj">${esc(n.subject)}</div>
+    el.innerHTML = memo + `<div class="notice-main"><div class="subj">${esc(n.subject)}</div>
       <div class="meta">${esc(n.from)} · ${fmtWhen(n.received)}</div>
       <div class="text">${esc(n.body)}</div></div>
       <ul class="notice-list" id="notice-list">${notices.slice(0, OFFLINE ? 8 : 6).map((m, k) => `<li class="${k === noticeIdx ? "on" : ""}"><span>${esc(m.subject)}</span><span class="d">${fmtWhen(m.received)}</span></li>`).join("")}</ul>`;
@@ -886,8 +894,22 @@
     refresh();
     setInterval(refresh, (CFG.refresh_minutes || 5) * 60000);
     // 사내 이메일 공지는 따로 notices_refresh_hours(기본 6시간)마다
-    loadNotices();
+    loadNotices(); loadTeamMemo();
     setInterval(loadNotices, (CFG.notices_refresh_hours || 6) * 3600000);
+    // 1분마다 바뀐 게 있는지만 물어보고, 바뀐 것만 다시 읽음 (입력 화면에서 저장하면 1분 안에 TV에 반영)
+    let ver = null;
+    setInterval(async () => {
+      try {
+        const v = await getJSON("/api/version");
+        if (ver) {
+          if (v.schedule !== ver.schedule) loadSchedule();
+          if (v.memo !== ver.memo) loadTeamMemo();
+          if (v.notices !== ver.notices) loadNotices();
+          if (v.menu !== ver.menu) loadMenu();
+        }
+        ver = v;
+      } catch (e) { /* 다음 번에 */ }
+    }, 60000);
     setInterval(() => {
       if (notices.length > 1) { noticeIdx = (noticeIdx + 1) % Math.min(notices.length, 6); renderNotice(); }
       const tick = OFFLINE ? notices.length : econ.length;

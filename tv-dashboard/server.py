@@ -16,6 +16,9 @@
 """
 import calendar
 import datetime as dt
+import hmac
+import io
+import shutil
 import email.utils
 import html
 import json
@@ -59,6 +62,36 @@ COLUMNS = {
     "현장": "site",
     "표시명": "title",
 }
+
+
+SCHEDULE_KEYS = ["no", "name", "title", "site", "abbStart", "abbEnd", "fatStart", "fatEnd", "delStart", "delEnd",
+                 "siteStart", "siteEnd", "end"]
+SECRET_PATH = ROOT / "secret.json"           # 지메일 앱 비밀번호 · 입력 화면 비밀번호 (이 PC에만, 저장소에는 안 올림)
+MAIL_STORE = ROOT / "data" / "mail_notices.json"
+
+
+def load_secret():
+    try:
+        return json.loads(SECRET_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_secret(d):
+    SECRET_PATH.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def mail_settings():
+    return load_secret()
+
+
+def mailbox_mod():
+    import gmail_reader
+    return gmail_reader
+
+
+def team_memo_path():
+    return (SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "팀메모.txt"
 
 
 def load_config():
@@ -182,7 +215,28 @@ def newest_match(path_str):
     return max(hits, key=lambda f: f.stat().st_mtime) if hits else p
 
 
+def schedule_json():
+    return (SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "schedule.json"
+
+
+def load_schedule_json():
+    return json.loads(schedule_json().read_text(encoding="utf-8"))
+
+
 def get_schedule(cfg):
+    sj = schedule_json()
+    if sj.is_file():  # 입력 화면(/edit)으로 관리하는 일정
+        try:
+            d = load_schedule_json()
+            projects = []
+            for i, p in enumerate(d.get("projects", []), start=1):
+                rec = {k: p.get(k) or ("" if k in ("no", "name", "site", "title") else None) for k in SCHEDULE_KEYS}
+                rec["members"] = [m for m in (p.get("members") or []) if m]
+                rec["row"] = i
+                projects.append(rec)
+            return {"file": "입력 화면", "updated": (d.get("updated") or "")[:16], "projects": projects, "warnings": []}
+        except Exception as e:
+            return {"error": f"schedule.json을 읽지 못함: {e}", "projects": []}
     path = newest_match(cfg["excel_path"])
     if not path.exists() and path.parent.is_dir():
         # 파일 이름이 Schedule…가 아니어도: 자료 폴더의 엑셀 중 사내소식이 아닌 가장 최근 것
@@ -298,9 +352,10 @@ def is_notice(n, rules):
     need = rules.get("require_to") or []
     min_n = int(rules.get("min_recipients") or 0)
     rcpt = recipients(n)
-    if rcpt and (need or min_n):
-        to_list = need and find([re.escape(a) for a in need], ";".join(rcpt))
-        many = min_n and len(rcpt) >= min_n
+    count = n.get("rcpt_count") or len(rcpt)  # 지메일로 온 공지는 주소 대신 받는 사람 수만 옴
+    if count and (need or min_n):
+        to_list = n.get("all_list") or (need and find([re.escape(a) for a in need], ";".join(rcpt)))
+        many = min_n and count >= min_n
         if not (to_list or many):
             return False
     if find(rules.get("exclude_from", []), n.get("from", "")):
@@ -318,12 +373,17 @@ def get_notices(cfg, limit=8):
     if src:
         stats["excel"] = str(newest_match(src))
         if not newest_match(src).is_file():
-            stats["error"] = "사내소식 엑셀을 찾지 못함 (sourceData 폴더에 사내소식.xlsx를 넣어 주세요)"
+            if not mail_settings().get("gmail_user"):
+                stats["error"] = "사내 공지 연결 전 · 입력 화면(/edit) → 설정에서 지메일을 연결해 주세요"
         else:
             try:
                 items += _notices_from_excel(cfg["notices_excel"])
             except Exception as e:  # 엑셀을 저장하는 순간 등
                 stats["error"] = f"사내소식 엑셀을 읽지 못함: {e}"
+    mail = mail_settings()
+    if mail.get("gmail_user"):
+        items += mailbox_mod().stored_notices(MAIL_STORE)
+        stats["mail"] = mailbox_mod().status
     rules = cfg.get("notices_filter", {})
     stats["read"] = len(items)
     items = [n for n in items if is_notice(n, rules)]
@@ -710,6 +770,107 @@ def fetch_stocks(stocks):
     return {"items": out}
 
 
+
+# ---------------------------------------------------------------- 입력 화면(/edit) · 지메일 확인
+
+HEADERS_OUT = list(COLUMNS)  # 엑셀 내보내기 머리글 (지금 엑셀 양식과 같은 순서)
+_save_lock = threading.Lock()
+
+
+def save_schedule(projects, base=None):
+    """일정 저장 (저장 전에 이전 파일을 backup 폴더에 복사, 최근 60개만 남김).
+    base = 편집을 시작할 때 받은 updated 값. 그 사이에 다른 곳에서 저장했으면 덮어쓰지 않음"""
+    sj = schedule_json()
+    with _save_lock:
+        if sj.is_file():
+            cur = load_schedule_json().get("updated")
+            if base is not None and base != cur:
+                raise RuntimeError("다른 곳에서 먼저 저장했어요. 화면을 새로고침한 뒤 다시 고쳐 주세요")
+            bdir = sj.parent / "backup"
+            bdir.mkdir(exist_ok=True)
+            shutil.copy2(sj, bdir / f"schedule-{dt.datetime.now():%Y%m%d-%H%M%S}.json")
+            for old in sorted(bdir.glob("schedule-*.json"))[:-60]:
+                old.unlink()
+        clean = []
+        for p in projects:
+            rec = {k: (str(p.get(k) or "").strip() or None) for k in SCHEDULE_KEYS}
+            for k in ("no", "name", "title", "site"):
+                rec[k] = rec[k] or ""
+            for k in SCHEDULE_KEYS[4:]:
+                rec[k] = to_date(rec[k])
+            rec["members"] = [str(m).strip() for m in (p.get("members") or []) if str(m).strip()]
+            if rec["no"] or rec["name"]:
+                clean.append(rec)
+        data = {"updated": dt.datetime.now().isoformat(timespec="seconds"), "projects": clean}
+        tmp = sj.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, sj)
+        return data
+
+
+def schedule_from_excel(cfg):
+    path = newest_match(cfg["excel_path"])
+    if not path.exists() and path.parent.is_dir():
+        hits = [f for f in path.parent.glob("*.xls*") if f.is_file() and not f.name.startswith(("~$", "사내소식"))]
+        path = max(hits, key=lambda f: f.stat().st_mtime) if hits else path
+    if not path.exists():
+        raise FileNotFoundError("sourceData 폴더에 일정 엑셀이 없어요")
+    projects, _ = parse_schedule(path, cfg.get("excel_sheet", "입력양식"))
+    return path.name, projects
+
+
+def schedule_xlsx():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "입력양식"
+    ws.append(HEADERS_OUT)
+    for c in ws[1]:
+        c.font, c.fill = Font(bold=True), PatternFill("solid", fgColor="DDE3EC")
+    for p in (load_schedule_json().get("projects", []) if schedule_json().is_file() else []):
+        row = []
+        for h in HEADERS_OUT:
+            k = COLUMNS[h]
+            v = ", ".join(p.get("members") or []) if k == "members" else p.get(k)
+            row.append(dt.date.fromisoformat(v) if v and k not in ("no", "name", "members", "site", "title") else (v or None))
+        ws.append(row)
+        for c in ws[ws.max_row]:
+            if isinstance(c.value, dt.date):
+                c.number_format = "yyyy-mm-dd"
+    for col, w in zip("ABCDEFGHIJKLMNO", (12, 34, 24) + (12,) * 12):
+        ws.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def mail_check_now():
+    sec = load_secret()
+    if not (sec.get("gmail_user") and sec.get("gmail_app_password")):
+        return {"ok": False, "message": "지메일 주소와 앱 비밀번호를 먼저 넣어 주세요"}
+    cfg = load_config()
+    return mailbox_mod().check(sec["gmail_user"], sec["gmail_app_password"].replace(" ", ""), MAIL_STORE,
+                               resolve(cfg["menu_weekly_dir"]))
+
+
+def mail_loop():
+    while True:
+        try:
+            if load_secret().get("gmail_user"):
+                mail_check_now()
+        except Exception as e:
+            mailbox_mod().status.update(ok=False, message=f"확인 중 오류: {e}")
+        minutes = max(5, int(load_config().get("mail_check_minutes", 15)))
+        time.sleep(minutes * 60)
+
+
+def stamp(path):
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0
+
 # ---------------------------------------------------------------- HTTP
 
 class Handler(SimpleHTTPRequestHandler):
@@ -762,6 +923,17 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(memo)
         if p == "/api/notices":
             return self.send_json(get_notices(cfg))
+        if p == "/api/teammemo":
+            f = team_memo_path()
+            return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+        if p == "/api/version":  # TV 화면이 1분마다 물어봄 → 바뀐 것만 다시 읽음
+            return self.send_json({"schedule": stamp(schedule_json()) or stamp(newest_match(cfg["excel_path"])),
+                                   "memo": stamp(team_memo_path()), "notices": stamp(MAIL_STORE),
+                                   "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
+        if p in ("/edit", "/edit/"):
+            return self.send_file(STATIC / "edit.html")
+        if p.startswith("/api/edit/"):
+            return self.edit_api("GET", p[len("/api/edit/"):], cfg)
         if p == "/api/menu":
             if "debug" in url.query:  # /api/menu?debug=1 : 최근 그림들이 식단표로 인정됐는지 (점검용)
                 return self.send_json(menu_debug(cfg))
@@ -786,6 +958,112 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(404)
             return self.send_file(target)
         return super().do_GET()
+
+
+def _edit_api(self, method, name, cfg):
+    sec = load_secret()
+    if name == "state":
+        return self.send_json({"setup": bool(sec.get("edit_password"))})
+    if name == "setup" and method == "POST":
+        if sec.get("edit_password"):
+            return self.send_json({"error": "비밀번호가 이미 정해져 있어요"}, 403)
+        pw = str(self.read_body().get("password") or "")
+        if len(pw) < 4:
+            return self.send_json({"error": "비밀번호는 4글자 이상으로 정해 주세요"}, 400)
+        save_secret({**sec, "edit_password": pw})
+        return self.send_json({"ok": True})
+    key = self.headers.get("X-Edit-Key", "")
+    if not sec.get("edit_password") or not hmac.compare_digest(key.encode(), sec["edit_password"].encode()):
+        return self.send_json({"error": "비밀번호가 맞지 않아요"}, 401)
+
+    if name == "login":
+        return self.send_json({"ok": True})
+    if name == "schedule" and method == "GET":
+        sites = [x["name"] for x in cfg.get("sites", [])]
+        if schedule_json().is_file():
+            d = load_schedule_json()
+            return self.send_json({"source": "json", "updated": d.get("updated"), "projects": d.get("projects", []),
+                                   "sites": sites})
+        try:
+            fname, projects = schedule_from_excel(cfg)
+            return self.send_json({"source": "excel", "file": fname, "updated": None, "projects": projects, "sites": sites})
+        except Exception as e:
+            return self.send_json({"source": "none", "updated": None, "projects": [], "sites": sites, "note": str(e)})
+    if name == "schedule" and method == "POST":
+        body = self.read_body()
+        try:
+            data = save_schedule(body.get("projects") or [], body.get("base"))
+        except RuntimeError as e:
+            return self.send_json({"error": str(e)}, 409)
+        return self.send_json({"ok": True, "updated": data["updated"], "count": len(data["projects"])})
+    if name == "import" and method == "POST":
+        try:
+            fname, projects = schedule_from_excel(cfg)
+        except Exception as e:
+            return self.send_json({"error": f"엑셀을 읽지 못했어요: {e}"}, 400)
+        data = save_schedule(projects)
+        return self.send_json({"ok": True, "file": fname, "updated": data["updated"], "count": len(data["projects"])})
+    if name == "export":
+        if not schedule_json().is_file():
+            return self.send_json({"error": "아직 저장된 일정이 없어요"}, 404)
+        body = schedule_xlsx()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" +
+                         urllib.parse.quote(f"프로젝트일정_{dt.date.today():%Y%m%d}.xlsx"))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return None
+    if name == "memo":
+        f = team_memo_path()
+        if method == "POST":
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(str(self.read_body().get("text") or "").strip(), encoding="utf-8")
+        return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+    if name == "mail" and method == "GET":
+        return self.send_json({"user": sec.get("gmail_user", ""), "has_password": bool(sec.get("gmail_app_password")),
+                               "status": mailbox_mod().status})
+    if name == "mail" and method == "POST":
+        body = self.read_body()
+        new = {**sec, "gmail_user": str(body.get("user") or "").strip()}
+        if body.get("password"):
+            new["gmail_app_password"] = str(body["password"]).strip()
+        if not new["gmail_user"]:
+            new.pop("gmail_app_password", None)
+        save_secret(new)
+        return self.send_json(mail_check_now() if new["gmail_user"] else {"ok": True, "message": "지메일 연결을 껐어요"})
+    if name == "mail/check" and method == "POST":
+        return self.send_json(mail_check_now())
+    if name == "password" and method == "POST":
+        pw = str(self.read_body().get("password") or "")
+        if len(pw) < 4:
+            return self.send_json({"error": "비밀번호는 4글자 이상으로 정해 주세요"}, 400)
+        save_secret({**sec, "edit_password": pw})
+        return self.send_json({"ok": True})
+    return self.send_json({"error": "없는 기능"}, 404)
+
+
+def _read_body(self):
+    n = int(self.headers.get("Content-Length") or 0)
+    if n > 5_000_000:
+        raise ValueError("too large")
+    return json.loads(self.rfile.read(n) or b"{}")
+
+
+def _do_POST(self):
+    p = urllib.parse.urlparse(self.path).path
+    if not p.startswith("/api/edit/"):
+        return self.send_error(404)
+    try:
+        return self.edit_api("POST", p[len("/api/edit/"):], load_config())
+    except ValueError as e:
+        return self.send_json({"error": f"잘못된 요청: {e}"}, 400)
+
+
+Handler.edit_api = _edit_api
+Handler.read_body = _read_body
+Handler.do_POST = _do_POST
 
 
 def check_news(cfg):
@@ -825,9 +1103,11 @@ def main():
             pass
     print(f"TV 대시보드: http://localhost:{port}")
     print(f"자료 폴더(sourceData): {SOURCE_DIR}" + ("" if SOURCE_DIR and SOURCE_DIR.is_dir() else "  ← 폴더가 없어요! 바탕화면에 sourceData 폴더를 만들어 주세요"))
-    for label, path in (("일정 엑셀", newest_match(cfg["excel_path"])), ("사내 공지 엑셀", newest_match((cfg.get("notices_excel") or {}).get("path", ""))),
+    for label, path in (("일정", schedule_json() if schedule_json().is_file() else newest_match(cfg["excel_path"])), ("사내 공지 엑셀", newest_match((cfg.get("notices_excel") or {}).get("path", ""))),
                         ("식단표 폴더", resolve(cfg["menu_weekly_dir"]))):
         print(f"  {label}: {path}  {'OK' if path.exists() else '← 없음'}")
+    threading.Thread(target=mail_loop, daemon=True).start()  # 지메일이 연결돼 있으면 15분마다 확인
+    print(f"입력 화면: http://(이 PC 주소):{port}/edit")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 
