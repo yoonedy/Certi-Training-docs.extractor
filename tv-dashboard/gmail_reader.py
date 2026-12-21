@@ -2,6 +2,7 @@
 
 - [TV공지] 원래 제목   → 사내 공지 (본문의 '받은시간 / 보낸사람 / 받는사람수 / 전체배포' 줄만 읽음)
 - [TV식단] 파일 이름   → 첨부된 식단표 그림을 식단표 폴더에 저장
+- [TV엑셀] …          → 첨부된 사내소식 엑셀을 자료 폴더에 '사내소식.xlsx'로 저장 (더 새 메일일 때만 덮어씀)
 
 메일함은 읽기 전용으로 열어서 메일을 지우거나 '읽음'으로 바꾸지 않는다.
 """
@@ -20,6 +21,8 @@ from pathlib import Path
 
 NOTICE_TAG = "[TV공지]"
 MENU_TAG = "[TV식단]"
+EXCEL_TAG = "[TV엑셀]"
+EXCEL_NAME = "사내소식.xlsx"
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".jfif", ".gif", ".webp", ".bmp"}
 KEEP_DAYS = 60
 
@@ -104,6 +107,31 @@ def save_menu_images(msg, folder):
     return saved
 
 
+def save_notice_excel(msg, folder):
+    """첨부 엑셀(.xlsx)을 folder/사내소식.xlsx로 저장. 지금 있는 파일보다 새 메일일 때만 (3시간마다 같은 파일이 와도 괜찮음)"""
+    try:
+        when = email.utils.parsedate_to_datetime(msg.get("Date")).timestamp()
+    except Exception:
+        when = time.time()
+    target = Path(folder) / EXCEL_NAME
+    if target.exists() and target.stat().st_mtime >= when:
+        return False
+    for part in msg.walk():
+        name = _decode(part.get_filename())
+        if not name or Path(name).suffix.lower() not in (".xlsx", ".xlsm"):
+            continue
+        data = part.get_payload(decode=True)
+        if not data or data[:2] != b"PK":  # 엑셀(.xlsx)은 zip 형식 → PK로 시작
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+        os.utime(target, (when, when))
+        return True
+    return False
+
+
 def _folders(imap):
     """받은편지함 + 스팸함 (회사에서 온 자동 메일이 스팸으로 갈 때가 있어서)"""
     out = ["INBOX"]
@@ -117,7 +145,7 @@ def _folders(imap):
     return out
 
 
-def check(user, password, store, menu_dir, host="imap.gmail.com"):
+def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=None):
     """메일함을 한 번 확인 → 새 공지는 store(json)에 더하고, 새 식단표 그림은 menu_dir에 저장"""
     with _lock:
         status["last_check"] = dt.datetime.now().isoformat(timespec="seconds")
@@ -126,7 +154,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com"):
         except Exception:
             known = {}
         notices, seen = known.get("notices", {}), set(known.get("seen", []))
-        new_n, new_m = 0, []
+        new_n, new_m, new_x = 0, [], 0
         try:
             imap = imaplib.IMAP4_SSL(host, timeout=30)
             try:
@@ -148,7 +176,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com"):
                         uid = re.search(rb"UID (\d+)", item[0])
                         h = email.message_from_bytes(item[1])
                         subj, mid = _decode(h.get("Subject")), (h.get("Message-ID") or "").strip()
-                        if uid and (NOTICE_TAG in subj or MENU_TAG in subj) and mid not in seen:
+                        if uid and any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG)) and mid not in seen:
                             wanted.append((uid.group(1), mid, subj))
                     for uid, mid, subj in wanted:
                         typ, body = imap.uid("fetch", uid, "(BODY.PEEK[])")
@@ -156,7 +184,10 @@ def check(user, password, store, menu_dir, host="imap.gmail.com"):
                         if not raw:
                             continue
                         msg = email.message_from_bytes(raw)
-                        if NOTICE_TAG in subj:
+                        if EXCEL_TAG in subj:
+                            if source_dir:
+                                new_x += save_notice_excel(msg, source_dir)
+                        elif NOTICE_TAG in subj:
                             notices[mid or subj] = parse_notice(msg)
                             new_n += 1
                         else:
@@ -186,7 +217,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com"):
         Path(store).write_text(json.dumps({"notices": notices, "seen": sorted(seen)[-2000:]}, ensure_ascii=False, indent=1),
                                encoding="utf-8")
         status.update(ok=True, notices=len(notices), menus=status.get("menus", 0) + len(new_m),
-                      message=f"확인 완료 · 새 공지 {new_n}건 · 새 식단표 {len(new_m)}장")
+                      message=f"확인 완료 · 새 공지 엑셀 {new_x}개 · 새 식단표 {len(new_m)}장" + (f" · 새 공지 메일 {new_n}건" if new_n else ""))
         return dict(status)
 
 

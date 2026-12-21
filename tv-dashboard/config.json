@@ -35,6 +35,7 @@
   "board_page_seconds": 15,
   "refresh_minutes": 5,
   "notices_refresh_hours": 1,
+  "mail_check_minutes": 30,
 
   "imminent_days": 14,
   "load_high": 2,

@@ -375,8 +375,8 @@ def get_notices(cfg, limit=8):
     if src:
         stats["excel"] = str(newest_match(src))
         if not newest_match(src).is_file():
-            if not mail_settings().get("gmail_user"):
-                stats["error"] = "사내 공지 연결 전 · 입력 화면(/edit) → 설정에서 지메일을 연결해 주세요"
+            stats["error"] = ("사내소식 엑셀이 아직 안 왔어요 · 메일이 오면 자동으로 들어와요" if mail_settings().get("gmail_user")
+                              else "사내 공지 연결 전 · 입력 화면(/edit) → 설정에서 메일을 연결하거나 sourceData에 사내소식.xlsx를 넣어 주세요")
         else:
             try:
                 items += _notices_from_excel(cfg["notices_excel"])
@@ -853,7 +853,8 @@ def mail_check_now():
         return {"ok": False, "message": "지메일 주소와 앱 비밀번호를 먼저 넣어 주세요"}
     cfg = load_config()
     return mailbox_mod().check(sec["gmail_user"], sec["gmail_app_password"].replace(" ", ""), MAIL_STORE,
-                               resolve(cfg["menu_weekly_dir"]), host=imap_host(sec["gmail_user"]))
+                               resolve(cfg["menu_weekly_dir"]), host=imap_host(sec["gmail_user"]),
+                               source_dir=SOURCE_DIR)
 
 
 IMAP_HOSTS = {"gmail.com": "imap.gmail.com", "naver.com": "imap.naver.com", "daum.net": "imap.daum.net",
@@ -940,7 +941,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
         if p == "/api/version":  # TV 화면이 1분마다 물어봄 → 바뀐 것만 다시 읽음
             return self.send_json({"schedule": stamp(schedule_json()) or stamp(newest_match(cfg["excel_path"])),
-                                   "memo": stamp(team_memo_path()), "notices": stamp(MAIL_STORE),
+                                   "memo": stamp(team_memo_path()),
+                                   "notices": stamp(MAIL_STORE) + stamp(newest_match((cfg.get("notices_excel") or {}).get("path", "{source}/사내소식*.xls*"))),
                                    "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
         if p in ("/edit", "/edit/"):
             return self.send_file(STATIC / "edit.html")
