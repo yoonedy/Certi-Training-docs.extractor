@@ -853,7 +853,17 @@ def mail_check_now():
         return {"ok": False, "message": "지메일 주소와 앱 비밀번호를 먼저 넣어 주세요"}
     cfg = load_config()
     return mailbox_mod().check(sec["gmail_user"], sec["gmail_app_password"].replace(" ", ""), MAIL_STORE,
-                               resolve(cfg["menu_weekly_dir"]))
+                               resolve(cfg["menu_weekly_dir"]), host=imap_host(sec["gmail_user"]))
+
+
+IMAP_HOSTS = {"gmail.com": "imap.gmail.com", "naver.com": "imap.naver.com", "daum.net": "imap.daum.net",
+              "hanmail.net": "imap.daum.net", "kakao.com": "imap.kakao.com", "outlook.com": "outlook.office365.com",
+              "hotmail.com": "outlook.office365.com"}
+
+
+def imap_host(user):
+    """메일 주소 뒤쪽(@naver.com 등)으로 메일 서버를 고름 → 지메일이 막혀도 네이버 메일로 바꾸기만 하면 됨"""
+    return IMAP_HOSTS.get(user.rsplit("@", 1)[-1].lower(), "imap.gmail.com")
 
 
 def mail_loop():

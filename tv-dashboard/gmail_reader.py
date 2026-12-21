@@ -168,10 +168,10 @@ def check(user, password, store, menu_dir, host="imap.gmail.com"):
                 except Exception:
                     pass
         except imaplib.IMAP4.error as e:
-            status.update(ok=False, message=f"로그인 실패: 지메일 주소와 앱 비밀번호, IMAP 사용 설정을 확인해 주세요 ({e})")
+            status.update(ok=False, message=f"로그인 실패: 메일 주소와 앱 비밀번호, IMAP 사용 설정을 확인해 주세요 ({e})")
             return dict(status)
         except OSError as e:
-            status.update(ok=False, message=f"지메일에 연결하지 못함 (인터넷 확인): {e}")
+            status.update(ok=False, message=f"메일 서버({host})에 연결하지 못함 · 인터넷이나 와이파이 차단 확인: {e}")
             return dict(status)
         # 오래된 공지는 정리
         cut = dt.datetime.now().astimezone() - dt.timedelta(days=KEEP_DAYS)
