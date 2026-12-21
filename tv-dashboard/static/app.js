@@ -453,76 +453,120 @@
 
   // ───────────────────────── 2. 프로젝트 현황판
 
-  const BOARD_ROWS_PER_PAGE = 5;
-  const TRUCK = '<svg class="ico" viewBox="0 0 24 16"><path d="M1 2h13v10H1zM14 6h5l3 3v3h-8z" fill="currentColor"/><circle cx="5" cy="13.5" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="13.5" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/></svg>';
-  const FLAG = '<svg class="ico" viewBox="0 0 20 20"><path d="M5 18V2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 3h9l-2.5 3.5L15 10H6z" fill="currentColor"/><ellipse cx="9" cy="18" rx="7" ry="1.8" fill="currentColor" opacity=".35"/></svg>';
-  const BAR_LABEL = { abb: ["ABB work", "ABB"], fat: ["FAT", "FAT"], del: ["", ""], site: ["현장작업", "현장"] };
+  const BOARD_ROWS_PER_PAGE = 7;
   let board = null, boardPage = 0, boardTimer = null;
 
-  const ym = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const yymmdd = (d) => `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
   const boardPages = () => (board ? Math.max(1, Math.ceil(board.rows.length / BOARD_ROWS_PER_PAGE)) : 1);
-  // 기본은 전체 목록을 손가락으로 위아래 스크롤 (config board_scroll: false 면 5건씩 장 넘기기)
+  // 기본은 전체 목록을 손가락으로 위아래 스크롤 (config board_scroll: false 면 7건씩 장 넘기기)
   const boardScroll = () => CFG.board_scroll !== false && !params.has("board");
+  const daysTo = (a, b) => Math.round((b - a) / 86400000);
+  const PH_SHORT = { abb: "제작", fat: "FAT", del: "납품", site: "현장" };
+  const PH_LONG = { abb: "ABB work", fat: "FAT", del: "납품", site: "현장작업" };
+
+  // 왼쪽 상태 칸 (모든 줄이 같은 크기 → 프로젝트 이름이 같은 자리에서 시작)
+  function boardStatus(r, t) {
+    const st = r.st, soon = CFG.imminent_days ?? 14;
+    const short = (l) => l.replace("현장작업", "현장").replace(/ABB Work/i, "제작");
+    if (st.annual) return ["annual", "연간", "계약"];
+    if (st.next && st.days <= soon) return ["soon", st.days === 0 ? "오늘" : `D-${st.days}`, short(st.next.label)];
+    if (st.phase) return [st.phase, PH_SHORT[st.phase], "진행 중"];
+    return ["plan", "예정", st.next ? `D-${st.days}` : ""];
+  }
 
   function renderBoard(data) {
     const t = today();
     board = ScheduleLogic.buildBoard(data.projects || [], CFG, t, 12);
-    const months = board.months;
+    // 급한 것부터: 2주 내 일정 → 현장작업 중 → FAT 중 → 연간계약 → 나머지 (각각 가까운 날짜 순)
+    const rank = (r) => {
+      const st = r.st, tier = st.category === "imminent" ? 0 : st.phase === "site" ? 1 : st.phase === "fat" ? 2 : st.annual ? 3 : 4;
+      return tier * 100000 + Math.min(99999, st.next ? st.days : daysTo(t, st.end));
+    };
+    board.rows.sort((a, b) => rank(a) - rank(b));
+    const months = board.months, rows = board.rows;
+    const nextMonth = new Date(t.getFullYear(), t.getMonth() + 1, 1), afterNext = new Date(t.getFullYear(), t.getMonth() + 2, 1);
+    const count = (f) => rows.filter(f).length;
+    $("board-sum").innerHTML = `
+      <div class="kpi"><b>${rows.length}</b><span>진행·예정 프로젝트</span></div>
+      <div class="kpi site"><b>${count((r) => r.st.phase === "site")}</b><span>현장작업 중</span></div>
+      <div class="kpi soon"><b>${count((r) => r.st.next && r.st.days <= (CFG.imminent_days ?? 14))}</b><span>2주 내 일정</span></div>
+      <div class="kpi fat"><b>${count((r) => r.phases.some((p) => p.key === "fat" && p.s >= nextMonth && p.s < afterNext))}</b><span>다음 달 FAT</span></div>
+      <div class="b-key"><span><i class="k-abb"></i>ABB work</span><span><i class="k-fat"></i>FAT·납품 🚚</span>
+        <span><i class="k-site"></i>현장작업</span><span><i class="k-today"></i>오늘</span></div>`;
+    const todayLeft = (board.today / 12) * 100;
+    $("board-head").innerHTML = '<div class="h-name">프로젝트 · 담당자 · 다음 일정</div>' +
+      `<div class="h-months"><b class="h-today" style="left:${todayLeft.toFixed(3)}%">오늘 ${t.getMonth() + 1}.${t.getDate()}</b>` +
+      months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월</div>`).join("") +
+      '</div><div class="h-end">종료</div>';
     $("board-load").innerHTML =
-      `<div class="b-legend"><span class="lv high">High</span><i></i><span class="lv extreme">Extremly High</span>
-        <small>현장작업 + 연간계약 ${CFG.load_high ?? 2}건↑ High · ${CFG.load_extreme ?? 3}건↑ Extremly High</small></div>` +
-      board.load.map((L) => `<div class="b-cell">${L.people.map((p) => `<span class="lv ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
+      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <span class="pill high">주의</span> ${CFG.load_extreme ?? 3}건↑ <span class="pill extreme">과부하</span></small></div>` +
+      board.load.map((L) => `<div class="b-cell">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
       '<div class="b-cell"></div>';
-    $("board-head").innerHTML = '<div class="h-name">Project No / Project Name</div><div class="h-who">담당자</div>' +
-      months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${m.label}</div>`).join("") + '<div class="h-end">종료일</div>';
     const fixed = parseInt(params.get("board"), 10); // ?board=2 : 현황판 2장 고정 (점검용)
     boardPage = Math.min(fixed ? fixed - 1 : boardPage, boardPages() - 1);
     renderBoardPage();
   }
 
-  // 며칠짜리 단계도 글자가 보이도록 최소 너비(개월 단위)를 줌
-  const BAR_MIN = { abb: 0.5, fat: 0.55, del: 0.4, site: 0.6 };
-
+  // 단계 막대: FAT 바로 뒤 납품은 한 막대("FAT 🚚")로 합치고, 겹치지 않는 단계는 한 줄에 이어서 그림
+  const BAR_MIN = { abb: 0.35, fat: 0.62, del: 0.3, site: 0.4 };
+  const FAT_TRUCK_MIN = 0.78; // "FAT 🚚" 글자가 들어갈 너비
   function boardBars(r) {
-    const bars = r.phases.filter((p) => p.visible).map((p) => ({ ...p, dto: Math.min(12, Math.max(p.to, p.from + BAR_MIN[p.key])) }));
-    // FAT 바로 뒤에 납품이 붙어 있으면 한 막대로 합침 ("FAT 🚚")
+    let bars = r.phases.filter((p) => p.visible).map((p) => ({ ...p, dto: Math.min(12, Math.max(p.to, p.from + BAR_MIN[p.key])) }));
     const fat = bars.find((b) => b.key === "fat"), del = bars.find((b) => b.key === "del");
-    if (fat && del && del.from <= fat.dto + 0.05) {
+    if (fat && del && daysTo(fat.e, del.s) <= 14) {
       fat.dto = Math.max(fat.dto, del.dto);
       fat.truck = true;
+      fat.dto = Math.min(12, Math.max(fat.dto, fat.from + FAT_TRUCK_MIN));
       fat.tip = `FAT ${ymd(fat.s)} ~ ${ymd(fat.e)} / 납품 ${ymd(del.s)} ~ ${ymd(del.e)}`;
       fat.load = fat.load === "extreme" || del.load === "extreme" ? "extreme" : fat.load || del.load;
-      bars.splice(bars.indexOf(del), 1);
+      bars = bars.filter((b) => b !== del);
     }
-    return bars;
+    // 앞 막대가 최소 너비 때문에 조금(0.35개월 이하) 겹치면 앞 막대를 잘라 같은 줄에 둠
+    const lanes = [];
+    for (const b of bars.sort((a, c) => a.from - c.from)) {
+      let k = lanes.findIndex((prev) => !prev || prev.dto <= b.from + 0.01);
+      if (k < 0) k = lanes.findIndex((prev) => prev.to <= b.from + 0.02 && prev.dto - b.from <= 0.35 && b.from - prev.from >= 0.3);
+      if (k < 0) { k = lanes.length; lanes.push(null); }
+      const prev = lanes[k];
+      if (prev && prev.dto > b.from) prev.dto = b.from - 0.04;
+      lanes[k] = b;
+      b.lane = k;
+    }
+    return { bars, lanes: Math.max(1, lanes.length) };
   }
 
-  function barHTML(ph) {
+  function barHTML(ph, top) {
     const left = (ph.from / 12) * 100, width = ((ph.dto - ph.from) / 12) * 100;
-    const px = (width / 100) * 1290; // 대략적인 막대 너비(px)
-    const [long, short] = BAR_LABEL[ph.key];
-    const icon = ph.key === "del" || ph.truck ? TRUCK : ph.key === "site" && px >= 125 ? FLAG : "";
-    const text = px >= (icon ? 125 : 95) ? long : px >= (icon ? 80 : 46) ? short : "";
-    const until = px > 230 ? `<small>~${ScheduleLogic.fmtDate(ph.e, today())}</small>` : "";
-    const badge = ph.load ? `<b class="ld ${ph.load}" title="${ph.load === "extreme" ? "Extremly High" : "High"}">!</b>` : "";
-    return `<div class="bar ${ph.key}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%;top:${8 + ph.lane * 42}px"
-      title="${esc(ph.tip || `${ph.label} ${ymd(ph.s)} ~ ${ymd(ph.e)}`)}">${badge}<span>${text}</span>${until}${icon}</div>`;
+    const px = (width / 100) * 1240; // 대략적인 막대 너비(px)
+    let text = ph.truck ? (px > 115 ? "FAT·납품 🚚" : px > 76 ? "FAT 🚚" : "FAT") : ph.key === "del" ? (px > 30 ? "🚚" : "")
+      : px > 105 ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
+    const until = px > 240 ? `<small>~${yymmdd(ph.e)}</small>` : "";
+    const badge = ph.load ? `<b class="ld ${ph.load}" title="${ph.load === "extreme" ? "과부하" : "주의"}">!</b>` : "";
+    return `<div class="bar ${ph.truck ? "fat" : ph.key}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%;top:${top}px"
+      title="${esc(ph.tip || `${ph.label} ${ymd(ph.s)} ~ ${ymd(ph.e)}`)}">${badge}<span>${text}</span>${until}</div>`;
   }
 
   function renderBoardPage() {
     if (!board) return;
+    const t = today();
     const rows = boardScroll() ? board.rows : board.rows.slice(boardPage * BOARD_ROWS_PER_PAGE, (boardPage + 1) * BOARD_ROWS_PER_PAGE);
     const todayLeft = (board.today / 12) * 100;
     $("board-rows").innerHTML = rows.map((r) => {
-      const next = r.st.next ? `${ScheduleLogic.fmtDate(r.st.next.date, today())} ${r.st.next.label}` : r.st.annual ? "연간 계약" : "";
-      return `<div class="b-grid b-row">
-        <div class="r-info"><div class="no">KR-${esc(r.no)}</div><div class="nm">${esc(r.name)}</div>
-          <div class="nx">${esc(next)}</div>
-          <div class="pg"><i style="width:${r.progress}%"></i></div><span class="pct">${r.progress}%</span></div>
-        <div class="r-who"><div><b class="role">P</b>${esc(r.pm)}</div>${r.eng.map((n) => `<div><b class="role e">E</b>${esc(n)}</div>`).join("")}</div>
-        <div class="r-track"><i class="today" style="left:${todayLeft.toFixed(3)}%"></i>${boardBars(r).map(barHTML).join("")}</div>
-        <div class="r-end"><div class="end-card"><span>종료일</span><b>${ym(r.st.end)}</b></div></div>
+      const [cls, big, small] = boardStatus(r, t);
+      const next = r.st.next ? `${yymmdd(r.st.next.date)} ${r.st.next.label}` : r.st.annual ? `~${yymmdd(r.st.end)} 계약` : "";
+      const { bars, lanes } = boardBars(r);
+      const H = 92 + (lanes - 1) * 36, top0 = Math.round((H - (lanes * 36 - 6)) / 2);
+      const left = Math.round(daysTo(t, r.st.end) / 30.4);
+      return `<div class="b-grid b-row" style="height:${H}px">
+        <div class="r-info">
+          <div class="st ${cls}"><b>${esc(big)}</b><small>${esc(small)}</small></div>
+          <div class="txt"><div class="nm">${esc(r.name)}</div>
+            <div class="who"><span class="no">KR-${esc(r.no)}</span>${r.pm ? `PM <b>${esc(r.pm)}</b>` : ""}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""}</div>
+            ${next ? `<div class="nx"><i>다음</i>${esc(next)}</div>` : ""}</div>
+        </div>
+        <div class="r-track"><i class="nowcol"></i><i class="today" style="left:${todayLeft.toFixed(3)}%"></i>${bars.map((b) => barHTML(b, top0 + b.lane * 36)).join("")}</div>
+        <div class="r-end"><b>${String(r.st.end.getFullYear()).slice(2)}.${pad(r.st.end.getMonth() + 1)}</b><span>${left <= 0 ? "이번 달" : left + "개월 남음"}</span></div>
       </div>`;
     }).join("") || `<div class="b-empty">${emptyHTML("현황판", "진행 중이거나 예정된 프로젝트가 없어요")}</div>`;
     const n = boardScroll() ? 1 : boardPages();
