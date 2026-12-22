@@ -547,6 +547,13 @@
       title="${esc(ph.tip || `${ph.label} ${ymd(ph.s)} ~ ${ymd(ph.e)}`)}">${badge}<span>${text}</span>${until}</div>`;
   }
 
+  // 엑셀 이름의 관리용 머리·꼬리(EX_, PJ_, :C …)를 빼고 밑줄은 띄어쓰기로 → 읽기 쉬운 이름
+  function boardName(name) {
+    const n = String(name || "").replace(/^(EX|PJ|MT)_/, "").replace(/\s*:C\b.*$/, "").replace(/_/g, " ")
+      .replace(/\s*\/\s*/, " / ").replace(/\s+/g, " ").trim();
+    return n || name;
+  }
+
   function renderBoardPage() {
     if (!board) return;
     const t = today();
@@ -556,16 +563,16 @@
       const [cls, big, small] = boardStatus(r, t);
       const next = r.st.next ? `${yymmdd(r.st.next.date)} ${r.st.next.label}` : r.st.annual ? `~${yymmdd(r.st.end)} 계약` : "";
       const { bars, lanes } = boardBars(r);
-      const H = 92 + (lanes - 1) * 36, top0 = Math.round((H - (lanes * 36 - 6)) / 2);
+      const H = 92 + (lanes - 1) * 36, laneH = lanes * 36 - 6;
       const left = Math.round(daysTo(t, r.st.end) / 30.4);
-      return `<div class="b-grid b-row" style="height:${H}px">
+      return `<div class="b-grid b-row" style="min-height:${H}px">
         <div class="r-info">
           <div class="st ${cls}"><b>${esc(big)}</b><small>${esc(small)}</small></div>
-          <div class="txt"><div class="nm">${esc(r.name)}</div>
+          <div class="txt"><div class="nm" title="${esc(r.name)}">${esc(boardName(r.name))}</div>
             <div class="who"><span class="no">KR-${esc(r.no)}</span>${r.pm ? `PM <b>${esc(r.pm)}</b>` : ""}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""}</div>
             ${next ? `<div class="nx"><i>다음</i>${esc(next)}</div>` : ""}</div>
         </div>
-        <div class="r-track"><i class="nowcol"></i><i class="today" style="left:${todayLeft.toFixed(3)}%"></i>${bars.map((b) => barHTML(b, top0 + b.lane * 36)).join("")}</div>
+        <div class="r-track"><i class="nowcol"></i><i class="today" style="left:${todayLeft.toFixed(3)}%"></i><div class="lanes" style="height:${laneH}px">${bars.map((b) => barHTML(b, b.lane * 36)).join("")}</div></div>
         <div class="r-end"><b>${String(r.st.end.getFullYear()).slice(2)}.${pad(r.st.end.getMonth() + 1)}</b><span>${left <= 0 ? "이번 달" : left + "개월 남음"}</span></div>
       </div>`;
     }).join("") || `<div class="b-empty">${emptyHTML("현황판", "진행 중이거나 예정된 프로젝트가 없어요")}</div>`;
