@@ -222,32 +222,91 @@
     const pt = carPath.getPointAtLength(len);
     return { x: pt.x, y: Math.max(pt.y, CAR_MIN_Y) };
   }
-  let carStart = performance.now(), carDir = 1, carFace = 1, carScaleX = 1, lastNow = 0, lastAt = 0, spin = 0;
+  let carDir = 1, carFace = 1, carScaleX = 1, lastNow = 0, spin = 0, coastAt = 0;
+
+  // ── 자동차: 프로젝트 핀(현장)을 차례로 들렀다가 사무소(천안)로 돌아오기를 반복
+  //    핀이 하나도 없으면 예전처럼 해안선을 따라 한 바퀴씩 돎
+  const CAR_SPEED = 90;      // px/s (현장 사이 이동)
+  const CAR_PAUSE = 2.5;     // 현장에 도착하면 잠깐 멈춤(초)
+  const CAR_SIDE = 52;       // 핀을 가리지 않게 핀 옆에 섬
+  let carStops = [], carTour = [], carLeg = null, carPos = null, carWait = 0;
+
+  function homePoint() {
+    const h = CFG.car_home || { name: "천안", lat: 36.815, lon: 127.114 };
+    return project(h.lat, h.lon);
+  }
+  function setCarStops(pins) {
+    // 같은 자리 핀은 한 번만
+    const seen = new Set();
+    carStops = pins.filter((p) => { const k = Math.round(p.x) + "," + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((p) => ({ x: p.x, y: p.y }));
+    carTour = [];       // 다음 출발 때 새 목록으로 경로를 다시 짬 (지금 달리는 구간은 끝까지)
+    if (!carStops.length) carLeg = null;
+  }
+  // 가까운 곳부터 차례로 들르는 순서 (지그재그 줄이기)
+  function planTour(from) {
+    const left = carStops.slice(), tour = [];
+    let cur = from;
+    while (left.length) {
+      let k = 0;
+      left.forEach((p, i) => { if (Math.hypot(p.x - cur.x, p.y - cur.y) < Math.hypot(left[k].x - cur.x, left[k].y - cur.y)) k = i; });
+      cur = left.splice(k, 1)[0];
+      tour.push(cur);
+    }
+    tour.push(homePoint());
+    return tour;
+  }
+  // 핀 왼쪽 아래에 주차 (오른쪽엔 지역 이름이 있어서 가리지 않게)
+  const parkAt = (p) => ({ x: p.x - CAR_SIDE, y: Math.max(p.y + 10, CAR_MIN_Y) });
+  function nextLeg() {
+    if (!carTour.length) carTour = planTour(carPos);
+    const to = parkAt(carTour.shift());
+    const d = Math.hypot(to.x - carPos.x, to.y - carPos.y);
+    // 살짝 휘어진 길 (직선보다 자연스럽게)
+    const mx = (carPos.x + to.x) / 2, my = (carPos.y + to.y) / 2;
+    const c = { x: mx - (to.y - carPos.y) * 0.18, y: my + (to.x - carPos.x) * 0.18 };
+    carLeg = { a: { ...carPos }, c, b: to, t: 0, dur: Math.max(1.2, d / CAR_SPEED) };
+  }
+  const bez = (L, t) => ({ x: (1 - t) * (1 - t) * L.a.x + 2 * (1 - t) * t * L.c.x + t * t * L.b.x,
+                           y: (1 - t) * (1 - t) * L.a.y + 2 * (1 - t) * t * L.c.y + t * t * L.b.y });
+
+  function drawCar(p, dirX, step, dt) {
+    if (dirX < -0.3) carFace = -1; else if (dirX > 0.3) carFace = 1;
+    carScaleX += Math.max(-dt / 0.15, Math.min(dt / 0.15, carFace - carScaleX));
+    const sx = Math.abs(carScaleX) < 0.05 ? 0.05 * Math.sign(carFace) : carScaleX;
+    carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.95)`);
+    carEl.querySelector(".car-logo").setAttribute("transform", sx < 0 ? "matrix(-1,0,0,1,70,0)" : "");
+    spin = (spin + (step / 6.5) * 180 / Math.PI) % 360;
+    carEl.querySelectorAll(".wheel").forEach((w, i) => w.setAttribute("transform", `translate(${i ? 54 : 16},40) rotate(${spin.toFixed(1)})`));
+  }
+
   function animateCar(now) {
-    if (carPath && carLen && $("page-map").classList.contains("active")) {
-      const speed = 25; // px/s — 천천히 (한 바퀴 약 1분 45초)
-      const run = (((now - carStart) / 1000) * speed) % carLen;
-      const at = carDir > 0 ? run : carLen - run;
-      const p = carPoint(at);
-      // 앞뒤 80px 지점으로 진행 방향을 잡아 해안 굴곡에 흔들리지 않게 함
-      const ahead = carPoint((at + 80 * carDir + carLen) % carLen);
-      const behind = carPoint((at - 80 * carDir + carLen) % carLen);
-      const dx = ahead.x - behind.x, dy = ahead.y - behind.y, dist = Math.hypot(dx, dy) || 1;
-      // 확실히 왼쪽으로 갈 때만 왼쪽을 봄 (남북 구간은 오른쪽), 경계에서 깜빡이지 않게 여유를 둠
-      if (carFace > 0 && dx < -0.55 * dist) carFace = -1;
-      else if (carFace < 0 && dx > -0.2 * dist) carFace = 1;
-      const dt = lastNow ? Math.min((now - lastNow) / 1000, 0.1) : 1;
-      lastNow = now;
-      // 방향 전환은 0.3초 동안 좌우로 돌아서듯이
-      carScaleX += Math.max(-dt / 0.15, Math.min(dt / 0.15, carFace - carScaleX));
-      const sx = Math.abs(carScaleX) < 0.05 ? 0.05 * Math.sign(carFace) : carScaleX;
-      carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.95)`);
-      carEl.querySelector(".car-logo").setAttribute("transform", sx < 0 ? "matrix(-1,0,0,1,70,0)" : "");
-      // 차가 늘 앞으로 가므로 바퀴도 늘 앞으로 굴림
-      const step = (run - lastAt + carLen) % carLen;
-      lastAt = run;
-      spin = (spin + (step / 6.5) * 180 / Math.PI) % 360;
-      carEl.querySelectorAll(".wheel").forEach((w, i) => w.setAttribute("transform", `translate(${i ? 54 : 16},40) rotate(${spin.toFixed(1)})`));
+    const dt = lastNow ? Math.min((now - lastNow) / 1000, 0.1) : 0;
+    lastNow = now;
+    if (carEl && $("page-map").classList.contains("active")) {
+      if (carStops.length) {
+        if (!carPos) carPos = parkAt(homePoint());
+        if (carWait > 0) { carWait -= dt; drawCar(carPos, 0, 0, dt); }
+        else {
+          if (!carLeg) nextLeg();
+          const L = carLeg, before = carPos;
+          L.t = Math.min(1, L.t + dt / L.dur);
+          const e = L.t < 0.5 ? 2 * L.t * L.t : 1 - Math.pow(-2 * L.t + 2, 2) / 2; // 천천히 출발·도착
+          carPos = bez(L, e);
+          const ahead = bez(L, Math.min(1, e + 0.02)), back = bez(L, Math.max(0, e - 0.02));
+          drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt);
+          if (L.t >= 1) { carLeg = null; carWait = CAR_PAUSE; }
+        }
+      } else if (carPath && carLen) {
+        // 핀이 없을 때: 해안선 한 바퀴
+        coastAt = (coastAt + 25 * dt) % carLen;
+        const at = carDir > 0 ? coastAt : carLen - coastAt;
+        const p = carPoint(at);
+        const ahead = carPoint((at + 80 * carDir + carLen) % carLen), behind = carPoint((at - 80 * carDir + carLen) % carLen);
+        const dist = Math.hypot(ahead.x - behind.x, ahead.y - behind.y) || 1;
+        carPos = p;
+        drawCar(p, (ahead.x - behind.x) / dist < -0.55 ? -1 : 1, 25 * dt, dt);
+      }
     }
     requestAnimationFrame(animateCar);
   }
@@ -323,6 +382,9 @@
       s, pin: s.site ? project(s.site.lat, s.site.lon) : null,
       kind: s.groups.length > 1 ? "cluster" : "card", limit: s.groups.length,
     }));
+
+    // 자동차가 들를 곳 = 지금 핀이 있는 현장들 (프로젝트가 끝나 핀이 없어지면 다음 새로고침 때 경로에서 빠짐)
+    setCarStops(items.filter((i) => i.pin).map((i) => i.pin));
 
     // 도시 표시 (핀이 있는 도시는 생략)
     const pinned = new Set(items.filter((i) => i.pin).map((i) => i.s.name));
