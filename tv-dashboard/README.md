@@ -22,6 +22,9 @@ python server.py          # → http://localhost:8080
 `--live`를 붙이면 뉴스·ABB 소식·날씨·미세먼지·주가를 지금 실제로 받아서 넣는다 (사내 공지는 메일 연동 전이라 샘플).
 
 TV PC(Windows)에서는 `start_tv.bat` 바로가기를 시작 프로그램에 넣으면 서버 + Edge 키오스크 전체화면으로 뜬다.
+PC를 켜면 **로그인하기 전에도** 서버가 바로 뜨게 하려면 `install_boot_task.bat`를 **관리자 권한으로** 한 번 실행한다
+(작업 스케줄러 "TV dashboard server", PC 켜지고 30초 뒤 `run_server_boot.bat` 실행, 기록은 `logs/server.log`).
+밤사이 Windows 업데이트로 재시작돼도 아침에 서버가 켜져 있어서 TV 브라우저가 바로 접속된다. 이미 서버가 돌고 있으면 `start_tv.bat`는 Edge만 연다.
 화면은 1920×1080 기준으로 그려지고 어떤 해상도든 비율 맞춰 확대/축소된다.
 
 - `←` / `→` : 페이지 넘기기

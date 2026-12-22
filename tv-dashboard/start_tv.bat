@@ -4,6 +4,8 @@ REM Uses the bundled python\python.exe (offline package) if present, otherwise p
 cd /d "%~dp0"
 set "PY=python"
 if exist "%~dp0python\python.exe" set "PY=%~dp0python\python.exe"
+REM If the server is already running (started at power-on by install_boot_task.bat), just open Edge.
+where curl >nul 2>nul && curl -s -o nul http://localhost:8080/api/config && goto open
 REM Close a server left running from before (old version), then start a fresh one.
 taskkill /f /t /fi "WINDOWTITLE eq TV server*" >nul 2>nul
 REM The server window stays open if the server stops, so the error message can be read.
