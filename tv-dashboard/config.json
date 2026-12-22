@@ -2,17 +2,17 @@
   "port": 8080,
 
   "source_dir": "~/Desktop/sourceData",
-  "source_comment": "자료 폴더. 바탕화면의 sourceData 폴더 (못 찾으면 이 프로그램 옆 sourceData 폴더도 찾아봄). 아래 {source}가 이 폴더",
+  "source_comment": "자료 폴더. 바탕화면의 sourceData 폴더 (못 찾으면 이 프로그램 옆 sourceData 폴더도 찾아봄). 아래 {source}가 이 폴더. 안에 Project Schedule(일정 엑셀·schedule.json) / AUEN News(사내소식 엑셀) / 식단표(사진) 폴더. 하위 폴더가 없으면 sourceData 바로 안에서 찾음",
   "internet": true,
   "internet_comment": "TV PC에 인터넷이 없으면 false → 날씨·뉴스·주가를 숨김. 인터넷이 되는 PC면 true",
 
-  "excel_path": "{source}/Schedule*.xls*",
+  "excel_path": "{source}/Project Schedule/Schedule*.xls*",
   "excel_sheet": "입력양식",
 
   "notices_dir": "data/notices",
   "notices_excel": {
     "comment": "Power Automate가 메일을 한 줄씩 쌓는 엑셀(OneDrive 동기화 경로). 머리글이 없으면 A=받은 시간, B=제목, C=보낸 사람, D=받는 사람, E=참조, F=본문",
-    "path": "{source}/사내소식*.xls*",
+    "path": "{source}/AUEN News/사내소식*.xls*",
     "sheet": ""
   },
   "notices_filter": {

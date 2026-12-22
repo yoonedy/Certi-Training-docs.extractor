@@ -35,12 +35,12 @@ TV PC에 인터넷·OneDrive가 없으면 자료를 직접 넣어 주는 방식�
 
 1. 인터넷 되는 PC에서 `bash tools/build_offline.sh` → `tv-dashboard-offline.zip` (파이썬·부품 포함, 설치 필요 없음)
 2. TV PC 아무 곳(예: `C:\tv-dashboard`)에 압축 풀기 → `start_tv.bat` 실행. 재부팅 때 자동으로 켜지게 하려면 `install_autostart.bat` 한 번 실행
-3. 자료는 **바탕화면 `sourceData` 폴더**에서 읽는다 (`config.json`의 `source_dir`, 경로 안 `{source}`)
+3. 자료는 **바탕화면 `sourceData` 폴더**에서 읽는다 (`config.json`의 `source_dir`, 경로 안 `{source}`). 안에 `Project Schedule` · `AUEN News` · `식단표` 폴더 (하위 폴더가 없으면 sourceData 바로 안에서 찾음, 예전 `sourceData/schedule.json`은 켤 때 Project Schedule로 옮김)
 
 | 무엇 | 넣을 곳 | 반영 |
 |---|---|---|
-| 일정 엑셀 | `sourceData\Schedule*.xlsx` (이름이 달라도 사내소식이 아닌 가장 최근 엑셀) | 5분 안 |
-| 사내 공지 | `sourceData\사내소식.xlsx` (Power Automate가 쌓는 파일을 복사해 덮어쓰기) | 1시간 안 |
+| 일정 엑셀 | `sourceData\Project Schedule\Schedule*.xlsx` (이름이 달라도 사내소식이 아닌 가장 최근 엑셀) | 5분 안 |
+| 사내 공지 | `sourceData\AUEN News\사내소식.xlsx` (메일 [TV엑셀]로 자동, 또는 복사해 덮어쓰기) | 1시간 안 |
 | 주간 식단표 | `sourceData\식단표\` 에 그림(png·jpg) — 가장 최근 것 표시 (폴더가 없으면 서버가 만듦) | 5분 안 |
 
 `"internet": false`면 날씨·뉴스·주가를 숨기고 사내 공지를 크게, 하단 바에는 공지 제목을 돌려 보여준다. 인터넷이 되는 PC면 `true`.
@@ -51,12 +51,12 @@ TV PC에 인터넷·OneDrive가 없으면 자료를 직접 넣어 주는 방식�
 같은 네트워크의 노트북 브라우저에서 `http://TV PC 주소:8080/edit` (처음 열면 비밀번호를 정함, `secret.json`에 저장되고 저장소에는 안 올라감)
 
 - **프로젝트 일정**: 목록 · 검색 · 진행 중/종료 보기, 추가 · 고치기 · 복제 · 종료 처리(종료일=어제) · 삭제. 날짜는 달력에서 고르고 시작>끝이면 저장 전에 막음.
-  처음에는 sourceData의 엑셀을 보여주고 ‘이대로 옮겨서 시작’을 누르면 `sourceData/schedule.json`이 원본이 됨 (있으면 엑셀보다 우선).
-  저장할 때마다 이전 파일을 `sourceData/backup/`에 남김(최근 60개). ‘엑셀로 내보내기’ = 지금 엑셀 양식(입력양식 시트) 그대로.
+  처음에는 sourceData의 엑셀을 보여주고 ‘이대로 옮겨서 시작’을 누르면 `sourceData/Project Schedule/schedule.json`이 원본이 됨 (있으면 엑셀보다 우선).
+  저장할 때마다 이전 파일을 `sourceData/Project Schedule/backup/`에 남김(최근 60개). ‘엑셀로 내보내기’ = 지금 엑셀 양식(입력양식 시트) 그대로.
 - **팀 메모**: `sourceData/팀메모.txt` → TV 사내 공지 칸 맨 위 노란 상자.
 - **설정**: 현황판 전용 지메일 주소 + 앱 비밀번호 → 30분마다(`mail_check_minutes`) 읽기 전용으로 확인.
   - 제목 `[TV공지] …` → 사내 공지. 본문의 `받은시간: / 보낸사람: / 받는사람수: / 전체배포: 예|아니오` 줄을 읽어 `notices_filter`로 거름 (받는사람수 0 = 정보 없음 → 통과)
-  - 제목 `[TV엑셀] …` → 첨부된 사내소식 엑셀을 `sourceData/사내소식.xlsx`로 저장 (지금 파일보다 새 메일일 때만). Power Automate '예약된 흐름'으로 3시간마다 보내면 됨
+  - 제목 `[TV엑셀] …` → 첨부된 사내소식 엑셀을 `sourceData/AUEN News/사내소식.xlsx`로 저장 (지금 파일보다 새 메일일 때만). Power Automate '예약된 흐름'으로 3시간마다 보내면 됨
   - 제목 `[TV식단] …` → 첨부 그림을 식단표 폴더에 `받은시각_파일이름`으로 저장 (파일 시각 = 메일 받은 시각)
 - TV 화면은 1분마다 `/api/version`을 물어보고 바뀐 것(일정·메모·공지·식단)만 다시 읽음.
 

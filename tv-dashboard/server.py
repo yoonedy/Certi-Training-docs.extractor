@@ -96,12 +96,24 @@ def team_memo_path():
 
 def load_config():
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    global SOURCE_DIR
+    global SOURCE_DIR, SCHEDULE_DIR, NOTICES_DIR
     SOURCE_DIR = find_source_dir(cfg.get("source_dir", "~/Desktop/sourceData"))
+    SCHEDULE_DIR = sub_dir(cfg.get("excel_path"))
+    NOTICES_DIR = sub_dir((cfg.get("notices_excel") or {}).get("path"))
     return cfg
 
 
 SOURCE_DIR = None
+SCHEDULE_DIR = None  # 일정 엑셀·schedule.json 폴더 (sourceData/Project Schedule)
+NOTICES_DIR = None   # 사내소식 엑셀 폴더 (sourceData/AUEN News)
+
+
+def sub_dir(pattern):
+    """설정 경로(예: {source}/Project Schedule/Schedule*.xls*)의 폴더. 그 폴더가 없으면 sourceData 자체"""
+    if not pattern:
+        return SOURCE_DIR
+    d = resolve(pattern).parent
+    return d if d.is_dir() else SOURCE_DIR
 
 
 def find_source_dir(setting):
@@ -209,6 +221,8 @@ _schedule_lock = threading.Lock()
 def newest_match(path_str):
     """'…/현황판/Schedule*.xls*'처럼 *가 있으면 맞는 파일 중 가장 최근에 저장된 것 (파일 이름의 날짜가 바뀌어도 그대로 동작)"""
     p = resolve(path_str)
+    if not p.parent.is_dir() and SOURCE_DIR and SOURCE_DIR.is_dir():
+        p = SOURCE_DIR / p.name  # 하위 폴더(Project Schedule 등)가 없으면 sourceData 바로 안에서 찾음
     if "*" not in p.name:
         return p
     hits = [f for f in p.parent.glob(p.name) if f.is_file() and not f.name.startswith("~$")]  # ~$… = 엑셀 임시 파일
@@ -216,7 +230,7 @@ def newest_match(path_str):
 
 
 def schedule_json():
-    return (SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "schedule.json"
+    return (SCHEDULE_DIR or SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "schedule.json"
 
 
 def load_schedule_json():
@@ -376,7 +390,7 @@ def get_notices(cfg, limit=8):
         stats["excel"] = str(newest_match(src))
         if not newest_match(src).is_file():
             stats["error"] = ("사내소식 엑셀이 아직 안 왔어요 · 메일이 오면 자동으로 들어와요" if mail_settings().get("gmail_user")
-                              else "사내 공지 연결 전 · 입력 화면(/edit) → 설정에서 메일을 연결하거나 sourceData에 사내소식.xlsx를 넣어 주세요")
+                              else "사내 공지 연결 전 · 입력 화면(/edit) → 설정에서 메일을 연결하거나 sourceData\\AUEN News 폴더에 사내소식.xlsx를 넣어 주세요")
         else:
             try:
                 items += _notices_from_excel(cfg["notices_excel"])
@@ -854,7 +868,7 @@ def mail_check_now():
     cfg = load_config()
     return mailbox_mod().check(sec["gmail_user"], sec["gmail_app_password"].replace(" ", ""), MAIL_STORE,
                                resolve(cfg["menu_weekly_dir"]), host=imap_host(sec["gmail_user"]),
-                               source_dir=SOURCE_DIR)
+                               source_dir=NOTICES_DIR or SOURCE_DIR)
 
 
 IMAP_HOSTS = {"gmail.com": "imap.gmail.com", "naver.com": "imap.naver.com", "daum.net": "imap.daum.net",
@@ -1113,6 +1127,14 @@ def main():
     if SOURCE_DIR and SOURCE_DIR.is_dir() and "*" not in menu_dir.name and not menu_dir.exists():
         try:
             menu_dir.mkdir(parents=True)  # 식단표 폴더가 없으면 만들어 둠 (사진만 넣으면 되게)
+        except OSError:
+            pass
+    # 예전처럼 sourceData 바로 안에 있던 schedule.json은 일정 폴더(Project Schedule)로 옮김
+    old = SOURCE_DIR / "schedule.json" if SOURCE_DIR else None
+    if old and old.is_file() and SCHEDULE_DIR and SCHEDULE_DIR != SOURCE_DIR and not schedule_json().exists():
+        try:
+            shutil.move(str(old), str(schedule_json()))
+            print(f"schedule.json을 {SCHEDULE_DIR} 로 옮겼어요")
         except OSError:
             pass
     print(f"TV 대시보드: http://localhost:{port}")
