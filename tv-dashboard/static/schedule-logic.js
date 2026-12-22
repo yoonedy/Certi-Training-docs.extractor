@@ -254,15 +254,19 @@
     // 월별 엔지니어 부하: 그 달에 현장작업·연간계약이 걸친 프로젝트 수
     const load = monthList.map((mo, k) => {
       const ms = new Date(mo.y, mo.m - 1, 1), me = new Date(mo.y, mo.m, 0);
-      const count = new Map();
+      const count = new Map(), projs = new Map();
       for (const r of rows) {
         const busy = r.phases.some((ph) => countsForLoad(r, ph) && ph.s <= me && ph.e >= ms);
         if (!busy) continue;
-        for (const name of r.eng.length ? r.eng : [r.pm]) count.set(name, (count.get(name) || 0) + 1);
+        for (const name of r.eng.length ? r.eng : [r.pm]) {
+          count.set(name, (count.get(name) || 0) + 1);
+          if (!projs.has(name)) projs.set(name, []);
+          projs.get(name).push(r);
+        }
       }
       const people = [...count.entries()]
         .filter(([, n]) => n >= high)
-        .map(([name, n]) => ({ name, count: n, level: n >= extreme ? "extreme" : "high" }))
+        .map(([name, n]) => ({ name, count: n, level: n >= extreme ? "extreme" : "high", projects: projs.get(name) }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
       return { k, ms, me, people };
     });

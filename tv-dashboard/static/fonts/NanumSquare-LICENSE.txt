@@ -1,0 +1,3 @@
+NanumSquare (나눔스퀘어) fonts by NAVER Corporation.
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Files: NanumSquareR.woff2, NanumSquareB.woff2, NanumSquareEB.woff2

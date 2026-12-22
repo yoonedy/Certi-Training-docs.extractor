@@ -67,6 +67,7 @@
     pageIdx = (i + enabled.length) % enabled.length;
     const page = enabled[pageIdx];
     for (const p of PAGES) $(p.id).classList.toggle("active", p === page);
+    if ($("detail")) $("detail").classList.remove("open");
     $("stage").dataset.page = page.id; // 3페이지는 상단 날짜·날씨를 큰 '오늘' 칸으로 대신 보여줌
     $("page-title").textContent = page.title;
     if (page.id === "page-board") startBoardPaging();
@@ -75,7 +76,9 @@
     clearTimeout(pageTimer);
     let secs = (CFG.rotation_seconds || [])[PAGES.indexOf(page)] || 40;
     if (page.id === "page-board" && !boardScroll()) secs = Math.max(secs, boardPages() * (CFG.board_page_seconds || 15)); // 장 넘기기면 모든 장을 다 보여줌
-    pageTimer = setTimeout(() => showPage(pageIdx + 1), secs * 1000);
+    // 상세 팝업을 보고 있는 동안에는 다음 페이지로 넘기지 않고 기다림
+    const go = () => ($("detail").classList.contains("open") ? (pageTimer = setTimeout(go, 3000)) : showPage(pageIdx + 1));
+    pageTimer = setTimeout(go, secs * 1000);
   }
 
   // 손으로 넘기기 (터치 TV에서 밀기 · 키보드 ←/→). 현황판은 장(1/2/3)부터 넘기고 끝 장에서 다음 페이지로
@@ -235,7 +238,7 @@
   // ── 자동차: 천안(사무소) → 현장 → 천안 → 다음 현장 → 천안 … 을 반복 (도 경계선을 따라 달림)
   //    현장 = 지금 지도에 핀이 있는 곳. 프로젝트가 끝나 핀이 없어지면 다음 출발부터 빠지고, 새 핀은 저절로 들어감
   //    핀이 하나도 없으면 예전처럼 해안선을 따라 돎
-  const CAR_SPEED = 55;      // px/s
+  const CAR_SPEED = 34;      // px/s (천천히)
   const CAR_PAUSE = 1;       // 현장·사무소에 도착하면 멈추는 시간(초)
   const CAR_SIDE = 40;       // 핀을 가리지 않게 핀 왼쪽에 섬
   let carStops = [], carNext = 0, carAtHome = true, carLeg = null, carPos = null, carWait = 0, roadGraph = null;
@@ -246,15 +249,18 @@
   }
   function drawHome(root) {
     const h = homePoint(), name = (CFG.car_home && CFG.car_home.name) || "천안";
-    const g = svg("g", { id: "home-mark" }, root);
-    // 작은 공장 아이콘 (톱니 지붕 + 굴뚝) + ABB 로고 + 이름
-    const f = svg("g", { transform: `translate(${h.x - 14},${h.y - 22})` }, g);
-    f.innerHTML = `<path d="M1,24 V11 L8,7 V11 L15,7 V11 L22,7 V2 H26 V24 Z" fill="#2a2f3b" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="5" y="15" width="4" height="4" fill="#fff"/><rect x="12" y="15" width="4" height="4" fill="#fff"/><rect x="19" y="15" width="4" height="4" fill="#fff"/>`;
-    const lw = 30, lh = (30 * 66) / 174;
-    svg("rect", { x: h.x + 15, y: h.y - 26, width: lw + 8, height: lh + 6, rx: 3, fill: "#fff" }, g);
-    svg("image", { href: "abb-logo.png", x: h.x + 19, y: h.y - 23, width: lw, height: lh }, g);
-    svg("text", { class: "home-label", x: h.x + 16, y: h.y + 10 }, g).textContent = name;
+    const layer = $("home-svg") || root;
+    if (layer !== root) layer.innerHTML = "";
+    const g = svg("g", { id: "home-mark" }, layer);
+    // 공장 아이콘(톱니 지붕 + 굴뚝, 벽면에 ABB 로고) 아래에 '천안'을 가운데 맞춰 표시
+    const f = svg("g", { transform: `translate(${h.x},${h.y})` }, g);
+    f.innerHTML = `
+      <ellipse cx="0" cy="1.5" rx="30" ry="4" fill="rgba(30,35,50,.12)"/>
+      <rect x="15" y="-33" width="6" height="16" rx="1" fill="#3a4150"/>
+      <path d="M-27,-17 L-27,-27 L-15,-19 L-15,-27 L-3,-19 L-3,-27 L9,-19 L9,-27 L24,-17 Z" fill="#3a4150" stroke="#3a4150" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="-27" y="-18" width="54" height="18" rx="2.5" fill="#fff" stroke="#3a4150" stroke-width="2.2"/>
+      <image href="abb-logo.png" x="-15" y="-14.4" width="30" height="${(30 * 66 / 174).toFixed(2)}"/>`;
+    svg("text", { class: "home-label", x: h.x, y: h.y + 20, "text-anchor": "middle" }, g).textContent = name;
   }
 
   // 고속도로망을 단순화한 길 (길은 그리지 않고 차가 이 길을 따라 부드럽게 달림)
@@ -307,8 +313,15 @@
     const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 80;
     if (via.length && near(from, via[0])) via.shift();
     if (via.length && near(to, via[via.length - 1])) via.pop();
-    const ctrl = [from, ...via, to];
-    // 꺾이는 곳을 둥글게 (Catmull-Rom 곡선)
+    // 목적지에서 멀어지는 갈림목은 건너뜀 (갔다가 되돌아오는 갈팡질팡 방지)
+    const dd = (p) => Math.hypot(p.x - to.x, p.y - to.y);
+    const fwd = [];
+    let cur = from;
+    for (const v of via) if (dd(v) < dd(cur) - 10) { fwd.push(v); cur = v; }
+    return smooth([from, ...fwd, to]);
+  }
+  // 꺾이는 곳을 둥글게 (Catmull-Rom 곡선)
+  function smooth(ctrl) {
     const out = [];
     for (let k = 0; k < ctrl.length - 1; k++) {
       const p0 = ctrl[Math.max(0, k - 1)], p1 = ctrl[k], p2 = ctrl[k + 1], p3 = ctrl[Math.min(ctrl.length - 1, k + 2)];
@@ -318,34 +331,60 @@
         out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
       }
     }
-    out.push(to);
+    out.push(ctrl[ctrl.length - 1]);
     return out;
   }
 
+  // 한 번에 쭉 도는 코스: 천안 출발 → (천안 둘레를 시계방향으로) 현장마다 들러 1초 멈춤 → 마지막 현장에서 천안으로
+  //   예) 천안 → 평택 → 수원 → 판교 → 분당 → 울산 → 광양 → 여수 → 천안
+  //   천안에서는 공장 옆에 멈춰 서서 다음 방향으로 차를 돌린 뒤 출발 (공장 아이콘을 가로지르지 않음)
+  const STOP_MERGE = 90;     // 이 거리(px) 안의 핀들은 차가 한 번만 들름
+  const STOP_NEAR_HOME = 75; // 천안에서 이보다 가까운 핀은 따로 들르지 않음
+  const HOME_PAUSE = 2;      // 천안에서 멈추는 시간(초)
+  const HOME_CLEAR = 62;     // 공장 아이콘 둘레 이 반경 안으로는 들어가지 않음
   function setCarStops(pins) {
-    const seen = new Set();
-    // 지도 위쪽(서울)부터 아래쪽 순서로 차례로 방문
-    carStops = pins.filter((p) => { const k = Math.round(p.x) + "," + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((p) => ({ x: p.x, y: p.y })).sort((a, b) => a.y - b.y || a.x - b.x);
+    const seen = new Set(), h = homePoint();
+    const key = (p) => (Math.atan2(p.y - h.y, p.x - h.x) + Math.PI) % (2 * Math.PI); // 서 → 북 → 동 → 남 순서
+    // 핀이 다닥다닥 붙은 곳(수원·판교·분당처럼)은 차가 한 번만 들름 → 핀 하나하나에 서느라 갈팡질팡하지 않게
+    //   (핀은 지도에 그대로 각각 표시됨. 차가 서는 곳만 묶음)
+    const groups = [];
+    for (const p of pins) {
+      if (Math.hypot(p.x - h.x, p.y - h.y) < STOP_NEAR_HOME) continue;          // 천안 바로 옆 현장은 천안에 설 때 같이 들른 셈
+      const g = groups.find((q) => q.some((r) => Math.hypot(r.x - p.x, r.y - p.y) < STOP_MERGE));
+      if (g) g.push(p); else groups.push([p]);
+    }
+    carStops = groups.map((g) => ({ x: g.reduce((a, p) => a + p.x, 0) / g.length, y: Math.max(...g.map((p) => p.y)) }))
+      .sort((a, b) => key(a) - key(b));
+    void seen;
     if (!carStops.length) carLeg = null;
-    carNext %= Math.max(1, carStops.length);
+    else if (!carLeg && !carWait) { carPos = null; carAtHome = true; carNext = 0; } // 해안선을 돌던 중이면 천안에서 새로 출발
+    if (carNext > carStops.length) carNext = carStops.length;
   }
-  const parkAt = (p, home) => ({ x: p.x - (home ? 56 : CAR_SIDE), y: p.y + 8 });
+  // 현장에서는 핀 끝 바로 아래에 섬 (옆 핀으로 파고들지 않게), 천안에서는 공장 왼쪽 옆
+  const parkAt = (p, home) => (home ? { x: p.x - 70, y: p.y + 4 } : { x: p.x, y: p.y + 24 });
+  const SHORT_HOP = 230;     // 이보다 가까운 현장끼리는 고속도로를 찾지 않고 곧장 감
+  // 길이 공장 아이콘 위를 지나가면 아이콘 바깥으로 비켜 가게
+  function avoidHome(pts) {
+    const h = homePoint(), c = { x: h.x, y: h.y - 8 };
+    return pts.map((p) => {
+      const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+      if (d >= HOME_CLEAR) return p;
+      const ux = d > 1 ? dx / d : -1, uy = d > 1 ? dy / d : 0;
+      return { x: c.x + ux * HOME_CLEAR, y: c.y + uy * HOME_CLEAR };
+    });
+  }
+  function straight(a, b) {
+    const n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6)), out = [];
+    for (let k = 0; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+    return out;
+  }
   function nextLeg() {
     let target;
-    if (carAtHome) { target = carStops[carNext % carStops.length]; carNext = (carNext + 1) % carStops.length; }
-    else target = homePoint();
-    carAtHome = !carAtHome;
-    let pts;
-    if (carAtHome) pts = roadPath(carPos, parkAt(target, true));
-    else {
-      // 현장: 핀 둘레를 로터리처럼 한 바퀴 돌고 그대로 빠져나감 (멈추지 않음)
-      const c = { x: target.x, y: target.y - 18 }, R = 58;
-      const a0 = Math.atan2(carPos.y - c.y, carPos.x - c.x);
-      const at = (a) => ({ x: c.x + R * Math.cos(a), y: c.y + R * Math.sin(a) });
-      pts = roadPath(carPos, at(a0));
-      for (let k = 1; k <= 36; k++) pts.push(at(a0 - (k / 36) * Math.PI * 2)); // 화면에서 반시계 방향
-    }
+    if (carNext < carStops.length) { target = parkAt(carStops[carNext], false); carAtHome = false; }
+    else { target = parkAt(homePoint(), true); carAtHome = true; }
+    carNext = carAtHome ? 0 : carNext + 1;
+    const hop = Math.hypot(target.x - carPos.x, target.y - carPos.y);
+    const pts = avoidHome(hop < SHORT_HOP ? straight(carPos, target) : roadPath(carPos, target));
     const cum = [0];
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
     const len = cum[cum.length - 1];
@@ -359,7 +398,8 @@
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   }
 
-  function drawCar(p, dirX, step, dt) {
+  function drawCar(p, dirX, step, dt, dir) {
+    if (window.Car3D) { window.Car3D.draw(p, dir, step, dt); return; }
     if (dirX < -0.3) carFace = -1; else if (dirX > 0.3) carFace = 1;
     carScaleX += Math.max(-dt / 0.15, Math.min(dt / 0.15, carFace - carScaleX));
     const sx = Math.abs(carScaleX) < 0.05 ? 0.05 * Math.sign(carFace) : carScaleX;
@@ -375,7 +415,12 @@
     if (carEl && $("page-map").classList.contains("active")) {
       if (carStops.length) {
         if (!carPos) carPos = parkAt(homePoint(), true);
-        if (carWait > 0) { carWait -= dt; drawCar(carPos, 0, 0, dt); }
+        if (carWait > 0) {
+          carWait -= dt;
+          // 멈춰 있는 동안 다음 갈 방향으로 차를 천천히 돌림
+          const L = carLeg, q = L && legPoint(L, 40);
+          drawCar(carPos, 0, 0, dt, q ? { x: q.x - carPos.x, y: q.y - carPos.y } : null);
+        }
         else {
           if (!carLeg) nextLeg();
           const L = carLeg, before = carPos;
@@ -386,8 +431,8 @@
           const d = e * L.len;
           carPos = legPoint(L, d);
           const ahead = legPoint(L, d + 30), back = legPoint(L, d - 30);
-          drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt);
-          if (L.t >= 1) { carLeg = null; carWait = carAtHome ? CAR_PAUSE : 0; }
+          drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt, { x: ahead.x - back.x, y: ahead.y - back.y });
+          if (L.t >= 1) { carLeg = null; carWait = carAtHome ? HOME_PAUSE : CAR_PAUSE; nextLeg(); }
         }
       } else if (carPath && carLen) {
         // 핀이 없을 때: 해안선 한 바퀴
@@ -397,7 +442,7 @@
         const ahead = carPoint((at + 80 * carDir + carLen) % carLen), behind = carPoint((at - 80 * carDir + carLen) % carLen);
         const dist = Math.hypot(ahead.x - behind.x, ahead.y - behind.y) || 1;
         carPos = p;
-        drawCar(p, (ahead.x - behind.x) / dist < -0.55 ? -1 : 1, 25 * dt, dt);
+        drawCar(p, (ahead.x - behind.x) / dist < -0.55 ? -1 : 1, 25 * dt, dt, { x: ahead.x - behind.x, y: ahead.y - behind.y });
       }
     }
     requestAnimationFrame(animateCar);
@@ -464,6 +509,7 @@
   function renderMap(data) {
     const t = today();
     const model = ScheduleLogic.buildModel(data.projects || [], CFG, t);
+    lastModel = model;
     $("map-cards").innerHTML = "";
     $("connector-layer").innerHTML = "";
     $("pin-layer").innerHTML = "";
@@ -501,6 +547,11 @@
       it.h = it.el.offsetHeight;
     };
     items.forEach(build);
+    // 카드를 누르면 상세 정보 (묶음 카드는 줄마다)
+    for (const it of items) {
+      if (it.kind === "card") { it.el.style.pointerEvents = "auto"; it.el.onclick = () => openDetail(it.s.groups[0]); }
+      else it.el.querySelectorAll("li").forEach((li, k) => { li.style.pointerEvents = "auto"; li.onclick = () => openDetail(it.s.groups[k]); });
+    }
 
     const used = (side) => [...fixed[side], ...items.filter((i) => i.side === side && !i.dropped)]
       .reduce((a, i) => a + i.h + GAP, -GAP);
@@ -549,26 +600,112 @@
       for (const it of list) it.el.style.top = it.top + "px";
     }
 
-    // 연결선 + 핀
-    for (const it of items) {
-      if (!it.pin) continue;
-      const head = { x: it.pin.x, y: it.pin.y - 37 };
+    // 핀: 작게(PIN_S배) 그리고, 가까워서 겹치는 핀은 서로 살짝 밀어내서 모두 따로 보이게 함
+    const PIN_S = 0.62, PIN_W = 30, PIN_H = 40;
+    const withPin = items.filter((it) => it.pin);
+    for (const it of withPin) it.disp = { x: it.pin.x, y: it.pin.y };
+    for (let round = 0; round < 60; round++) {
+      let moved = false;
+      for (let i = 0; i < withPin.length; i++) for (let j = i + 1; j < withPin.length; j++) {
+        const a = withPin[i].disp, b = withPin[j].disp;
+        // 핀 모양(가로 약 24px, 세로 약 36px)이 서로 닿으면 → 가로로 벌림 (높이는 실제 위치 그대로)
+        const dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.abs(dx) >= PIN_W || Math.abs(dy) >= PIN_H) continue;
+        const dir = dx === 0 ? (i % 2 ? -1 : 1) : Math.sign(dx), push = (PIN_W - Math.abs(dx)) / 2 + 0.5;
+        a.x -= dir * push; b.x += dir * push;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    const headY = 37 * PIN_S;
+    for (const it of withPin) {
+      const P = it.disp, head = { x: P.x, y: P.y - headY };
       if (!it.dropped) {
         const left = it.side === "left";
         const a = { x: left ? COL.left.x + COL.left.w : COL.right.x, y: it.top + Math.min(it.h / 2, 64) };
         const dx = (head.x - a.x) * 0.5;
         svg("path", { class: "connector", d: `M${a.x},${a.y} C${a.x + dx},${a.y} ${head.x - dx},${head.y} ${head.x},${head.y}` }, $("connector-layer"));
       }
-      const g = svg("g", { class: "pin", transform: `translate(${it.pin.x},${it.pin.y})` }, $("pin-layer"));
-      if (it.s.highLoad) svg("circle", { class: "pin-halo", cx: 0, cy: 0, r: 30 }, g);
-      g.insertAdjacentHTML("beforeend", pinPath(COLOR[it.s.category]) + '<circle cx="0" cy="-37" r="7" fill="#fff" stroke="#2a2f3b" stroke-width="2"/>');
-      const labelLeft = it.pin.x > 1000;
-      svg("text", { class: "pin-label", x: labelLeft ? -26 : 26, y: -26, "text-anchor": labelLeft ? "end" : "start" }, g).textContent = it.s.name;
+      const g = svg("g", { class: "pin", transform: `translate(${P.x.toFixed(1)},${P.y.toFixed(1)})` }, $("pin-layer"));
+      const body = svg("g", { transform: `scale(${PIN_S})` }, g);
+      if (it.s.highLoad) svg("circle", { class: "pin-halo", cx: 0, cy: 0, r: 30 }, body);
+      body.insertAdjacentHTML("beforeend", pinPath(COLOR[it.s.category]) + '<circle cx="0" cy="-37" r="7" fill="#fff" stroke="#2a2f3b" stroke-width="2"/>');
+      // 이름: 밀려난 방향 바깥쪽에 (겹치는 핀끼리 이름이 서로 반대편에 오게)
+      const labelLeft = P.x < it.pin.x - 2 ? true : P.x > it.pin.x + 2 ? false : it.pin.x > 1000;
+      svg("text", { class: "pin-label", x: labelLeft ? -16 : 16, y: -14, "text-anchor": labelLeft ? "end" : "start" }, g).textContent = it.s.name;
     }
 
     const dropped = items.filter((i) => i.dropped).reduce((a, i) => a + i.s.groups.length, 0);
     $("map-sub").textContent = `진행 중이거나 예정된 프로젝트 ${model.activeRows}건 · 현장 위치 기준` + (dropped ? ` · 화면 공간 부족으로 ${dropped}건 생략` : "");
   }
+
+  // ───────────────────────── 프로젝트 상세 (카드를 누르면)
+  let lastModel = null, detailTimer = null;
+  const DETAIL_PH = [
+    { key: "abb", label: "ABB work", s: "abbStart", e: "abbEnd", color: "#6b7487", soft: "#eef0f4" },
+    { key: "fat", label: "FAT", s: "fatStart", e: "fatEnd", color: "#8574cf", soft: "#f1eefb" },
+    { key: "del", label: "납품", s: "delStart", e: "delEnd", color: "#8574cf", soft: "#f1eefb" },
+    { key: "site", label: "현장작업", s: "siteStart", e: "siteEnd", color: "#5b8bd0", soft: "#ebf2fb" },
+  ];
+  const pd = (v) => (v ? new Date(String(v).slice(0, 10) + "T00:00:00") : null);
+  const md = (d) => `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+  function openDetail(g) {
+    if (!g) return;
+    const t = today(), row = g.rows[0], st = g.st;
+    const phases = DETAIL_PH.map((p) => ({ ...p, a: pd(row[p.s]), b: pd(row[p.e]) || pd(row[p.s]) })).filter((p) => p.a);
+    const end = pd(row.end) || st.end;
+    const t0 = phases.length ? phases[0].a : t, span = Math.max(1, end - t0);
+    const X = (d) => Math.max(0, Math.min(100, ((d - t0) / span) * 100));
+    const state = (p) => (t > p.b ? "done" : t >= p.a ? "now" : "next");
+    const daysTo = (d) => Math.round((d - t) / 86400000);
+    const lastDone = phases.filter((p) => t > p.b).pop();
+    const months = Math.max(0, Math.round(daysTo(end) / 30.4));
+    const SOFT = { imminent: ["#d26472", "#fbeff1"], site: ["#5b8bd0", "#edf3fb"], fat: ["#8574cf", "#f2effb"], abb: ["#6b7487", "#f0f2f5"], annual: ["#4f9c80", "#eaf5f0"] };
+    const [catColor, catSoft] = SOFT[st.category];
+    const over = new Map(((lastModel && lastModel.overloaded) || []).map((o) => [o.name, o]));
+    const person = (n, role) => {
+      const o = over.get(n);
+      return `<div class="dp-person${o ? " warn" : ""}"><span class="role">${role}</span><b>${esc(n)}</b>${o ? `<small>${t.getMonth() + 1}월 현장 ${o.count}건</small>` : ""}</div>`;
+    };
+    const siblings = ((lastModel && lastModel.groups) || []).filter((x) => x !== g && x.site && g.site && x.site.name === g.site.name);
+    const nextTxt = st.next ? `${st.days === 0 ? "D-DAY" : "D-" + st.days}` : "—";
+    $("detail").innerHTML = `
+      <div class="dp-card" style="--cat:${catColor};--cat-soft:${catSoft}">
+        <button class="dp-close" aria-label="닫기">✕</button>
+        <div class="dp-top">
+          <span class="dp-badge">${esc(st.badge)}</span>
+          <span class="dp-no">KR-${esc(g.no)}</span>
+          <span class="dp-site">${esc(g.site ? g.site.name : "위치 미지정")}</span>
+        </div>
+        <h2>${esc(g.title)}</h2>
+        <div class="dp-full">${esc(row.name)}</div>
+        <div class="dp-kpis">
+          <div class="kpi main"><span>다음 일정</span><b>${nextTxt}</b><small>${st.next ? md(st.next.date) + " " + esc(st.next.label) : "예정된 일정 없음"}</small></div>
+          <div class="kpi"><span>지금 단계</span><b>${st.phase ? esc(DETAIL_PH.find((p) => p.key === st.phase).label) : st.annual ? "연간 계약" : lastDone ? esc(lastDone.label) + " 완료" : "시작 전"}</b><small>${st.phase ? "진행 중" : lastDone && st.next ? esc(st.next.label) + " 대기" : ""}</small></div>
+          <div class="kpi"><span>프로젝트 종료</span><b>${months ? months + "개월" : "이번 달"}</b><small>${md(end)} 종료 예정</small></div>
+        </div>
+        <div class="dp-sec">단계별 일정</div>
+        <div class="dp-track">
+          ${phases.map((p) => `<i class="seg ${state(p)}" style="left:${X(p.a)}%;width:${Math.max(1.2, X(p.b) - X(p.a))}%;--c:${p.color};--s:${p.soft}"></i>`).join("")}
+          <i class="today" style="left:${X(t)}%"><em>오늘 ${t.getMonth() + 1}.${t.getDate()}</em></i>
+        </div>
+        <div class="dp-steps">
+          ${phases.map((p) => { const s = state(p); return `<div class="step ${s}" style="--c:${p.color};--s:${p.soft}">
+            <i>${s === "done" ? "✔" : s === "now" ? "●" : ""}</i><b>${p.label}</b>
+            <span>${md(p.a)}${p.b && +p.b !== +p.a ? " ~ " + md(p.b) : ""}</span>
+            <small>${s === "done" ? "완료" : s === "now" ? "진행 중" : "D-" + daysTo(p.a)}</small></div>`; }).join("")}
+          <div class="step end"><i>⚑</i><b>종료</b><span>${md(end)}</span><small>${months ? months + "개월 남음" : "이번 달"}</small></div>
+        </div>
+        <div class="dp-sec">담당자</div>
+        <div class="dp-people">${g.pm ? person(g.pm, "PM") : ""}${g.eng.map((n) => person(n, "ENG")).join("")}</div>
+        ${siblings.length ? `<div class="dp-sec">같은 현장의 다른 프로젝트</div><div class="dp-sib">${siblings.map((x) => `<div><i style="background:${SOFT[x.st.category][0]}"></i><b>${esc(x.title)}</b><span>${esc(x.st.badge)}</span></div>`).join("")}</div>` : ""}
+        <div class="dp-foot">바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
+      </div>`;
+    $("detail").classList.add("open");
+    $("detail").onclick = (e) => { if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail(); };
+    clearTimeout(detailTimer); detailTimer = setTimeout(closeDetail, 30000);
+  }
+  function closeDetail() { $("detail").classList.remove("open"); clearTimeout(detailTimer); }
 
   // ───────────────────────── 하단 메모 (여수 쪽)
 
@@ -651,15 +788,15 @@
       <div class="kpi fat"><b>${count((r) => r.phases.some((p) => p.key === "fat" && p.s >= nextMonth && p.s < afterNext))}</b><span>다음 달 FAT</span></div>
       ${updStamp(data.updated, t)}
       <div class="b-key"><span><i class="k-abb"></i>ABB work</span><span><i class="k-fat"></i>FAT·납품 🚚</span>
-        <span><i class="k-site"></i>현장작업</span><span><i class="k-today"></i>오늘</span></div>`;
+        <span><i class="k-site"></i>현장작업</span><span><b class="k-ld">!</b>인력 겹침 <small>(누르면 보기)</small></span><span><i class="k-today"></i>이번 달</span></div>`;
     const todayLeft = (board.today / 12) * 100;
     $("board-head").innerHTML = '<div class="h-name">프로젝트 · 담당자 · 다음 일정</div>' +
-      `<div class="h-months"><b class="h-today" style="left:${todayLeft.toFixed(3)}%">오늘 ${t.getMonth() + 1}.${t.getDate()}</b>` +
-      months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월</div>`).join("") +
+      `<div class="h-months">` +
+      months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월${k === 0 ? `<em>오늘 ${t.getDate()}일</em>` : ""}</div>`).join("") +
       '</div><div class="h-end">종료</div>';
     $("board-load").innerHTML =
       `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <span class="pill high">주의</span> ${CFG.load_extreme ?? 3}건↑ <span class="pill extreme">과부하</span></small></div>` +
-      board.load.map((L) => `<div class="b-cell">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
+      board.load.map((L) => `<div class="b-cell n${Math.min(L.people.length, 4)}${L.people.length > 2 ? " grid" : ""}">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
       '<div class="b-cell"></div>';
     const fixed = parseInt(params.get("board"), 10); // ?board=2 : 현황판 2장 고정 (점검용)
     boardPage = Math.min(fixed ? fixed - 1 : boardPage, boardPages() - 1);
@@ -694,14 +831,72 @@
     return { bars, lanes: Math.max(1, lanes.length) };
   }
 
+  // "!" 를 누르면: 이 기간에 누가, 몇 월에, 어떤 현장과 겹치는지 팝업
+  let ovList = [];
+  const ovKey = (ph) => ovList.push(ph) - 1;
+  function overlapInfo(r, ph) {
+    const out = [];
+    for (const L of board.load) {
+      if (ph.s > L.me || ph.e < L.ms) continue;
+      for (const who of L.people) {
+        if (!(r.eng.includes(who.name) || (!r.eng.length && r.pm === who.name))) continue;
+        out.push({ name: who.name, level: who.level, month: L.ms.getMonth() + 1, year: L.ms.getFullYear(), projects: who.projects || [] });
+      }
+    }
+    return out;
+  }
+  function openOverlap(r, ph) {
+    const list = overlapInfo(r, ph);
+    if (!list.length) return;
+    // 같은 사람·같은 겹침 목록은 달을 묶어서 (예: 8~9월)
+    const merged = [];
+    for (const o of list) {
+      const sig = o.name + "|" + o.projects.map((p) => p.no).join(",");
+      const idx = o.year * 12 + o.month;   // 12월 → 1월도 이어지게
+      const m = merged.find((x) => x.sig === sig && x.toIdx + 1 === idx);
+      if (m) { m.to = o.month; m.toIdx = idx; if (o.level === "extreme") m.level = "extreme"; }
+      else merged.push({ ...o, sig, from: o.month, to: o.month, toIdx: idx });
+    }
+    // 겹치는 현장 목록이 같은 사람들은 한 칸으로 묶음 (예: 송재우 · 오석원 · 한서연)
+    const byList = [];
+    for (const o of merged) {
+      const key = o.sig.split("|")[1] + "|" + o.from + "|" + o.to;
+      const b = byList.find((x) => x.key === key);
+      if (b) { b.names.push(o.name); if (o.level === "extreme") b.level = "extreme"; } else byList.push({ ...o, key, names: [o.name] });
+    }
+    const siteOf = (p) => p.phases.find((x) => x.key === "site" || (p.st.annual && x.key === "abb"));
+    const el = $("detail");
+    el.innerHTML = `<div class="dp-card ov-card" style="--cat:#e07b12;--cat-soft:#fef1e2">
+        <button class="dp-close" aria-label="닫기">✕</button>
+        <div class="dp-top"><span class="dp-badge">인력 겹침</span><span class="dp-no">KR-${esc(r.no)}</span></div>
+        <h2>${esc(displayName(r))}</h2>
+        <div class="dp-full">현장작업 ${ymd(ph.s)} ~ ${ymd(ph.e)} 동안 담당 엔지니어가 다른 현장과 겹쳐요</div>
+        <div class="ov-list">${byList.map((o) => `
+          <div class="ov-item ${o.level}">
+            <div class="ov-who"><b>${o.names.map(esc).join(" · ")}</b><span>${o.from === o.to ? o.from : o.from + "~" + o.to}월 현장 ${o.projects.length}건</span>
+              <em>${o.level === "extreme" ? "과부하" : "주의"}</em></div>
+            <ul>${o.projects.map((p) => { const sp = siteOf(p);
+              return `<li class="${p === r ? "me" : ""}"><b>${esc(displayName(p))}</b><span>${sp ? `${yymmdd(sp.s)} ~ ${yymmdd(sp.e)}` : ""}${p === r ? " · 이 프로젝트" : ""}</span></li>`; }).join("")}</ul>
+          </div>`).join("")}</div>
+        <div class="dp-foot">바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
+      </div>`;
+    el.classList.add("open");
+    el.onclick = (e) => { if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail(); };
+    clearTimeout(detailTimer);
+    detailTimer = setTimeout(closeDetail, 30000);
+  }
+
   function barHTML(ph, top) {
     const left = (ph.from / 12) * 100, width = ((ph.dto - ph.from) / 12) * 100;
     const px = (width / 100) * 1240; // 대략적인 막대 너비(px)
     let text = ph.truck ? (px > 115 ? "FAT·납품 🚚" : px > 76 ? "FAT 🚚" : "FAT") : ph.key === "del" ? (px > 30 ? "🚚" : "")
       : px > 105 ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
     const until = px > 240 ? `<small>~${yymmdd(ph.e)}</small>` : "";
-    const badge = ph.load ? `<b class="ld ${ph.load}" title="${ph.load === "extreme" ? "과부하" : "주의"}">!</b>` : "";
-    return `<div class="bar ${ph.truck ? "fat" : ph.key}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%;top:${top}px"
+    const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${ph.load === "extreme" ? "과부하" : "주의"}">!</b>` : "";
+    // 오늘 이전에 지난 부분은 옅게 (지금 어디쯤인지 한눈에)
+    const past = Math.max(0, Math.min(1, ((board ? board.today : 0) - ph.from) / Math.max(0.01, ph.dto - ph.from)));
+    const pastCss = past > 0 ? `--past:${(past * 100).toFixed(1)}%;` : "";
+    return `<div class="bar ${ph.truck ? "fat" : ph.key}${past >= 1 ? " done" : past > 0 ? " part" : ""}" style="${pastCss}left:${left.toFixed(3)}%;width:${width.toFixed(3)}%;top:${top}px"
       title="${esc(ph.tip || `${ph.label} ${ymd(ph.s)} ~ ${ymd(ph.e)}`)}">${badge}<span>${text}</span>${until}</div>`;
   }
 
@@ -742,24 +937,38 @@
     const t = today();
     const rows = boardScroll() ? board.rows : board.rows.slice(boardPage * BOARD_ROWS_PER_PAGE, (boardPage + 1) * BOARD_ROWS_PER_PAGE);
     const todayLeft = (board.today / 12) * 100;
-    $("board-rows").innerHTML = rows.map((r) => {
+    ovList = [];
+    const ovRow = [];
+    $("board-rows").innerHTML = rows.map((r, ri) => {
       const [cls, big, small] = boardStatus(r, t);
       const next = r.st.next ? `${yymmdd(r.st.next.date)} ${r.st.next.label.replace(/ABB Work/i, "ABB work")}` : "";
       const { bars, lanes } = boardBars(r);
       const H = 92 + (lanes - 1) * 36, laneH = lanes * 36 - 6;
       const left = Math.round(daysTo(t, r.st.end) / 30.4);
-      return `<div class="b-grid b-row" style="min-height:${H}px">
+      const n0 = ovList.length;
+      const barsHtml = bars.map((b) => barHTML(b, b.lane * 36)).join("");
+      for (let k = n0; k < ovList.length; k++) ovRow[k] = r;
+      return `<div class="b-grid b-row" data-ri="${ri}" style="min-height:${H}px">
         <div class="r-info">
           <div class="st ${cls}"><b>${esc(big)}</b><small>${esc(small)}</small></div>
           <div class="txt"><div class="nm" title="${esc(r.name)}">${esc(displayName(r))}</div>
             <div class="who"><span class="no">KR-${esc(r.no)}</span>${r.pm ? `PM <b>${esc(r.pm)}</b>` : ""}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""}</div>
             ${next ? `<div class="nx"><i>다음</i>${esc(next)}</div>` : ""}</div>
         </div>
-        <div class="r-track"><i class="nowcol"></i><i class="today" style="left:${todayLeft.toFixed(3)}%"></i><div class="lanes" style="height:${laneH}px">${bars.map((b) => barHTML(b, b.lane * 36)).join("")}</div></div>
+        <div class="r-track"><i class="nowcol"></i><div class="lanes" style="height:${laneH}px">${barsHtml}</div></div>
         <div class="r-end"><b>${String(r.st.end.getFullYear()).slice(2)}.${pad(r.st.end.getMonth() + 1)}</b><span>${left <= 0 ? "이번 달" : left + "개월 남음"}</span></div>
       </div>`;
     }).join("") + (boardScroll() || boardPage === boardPages() - 1 ? annualHTML() : "")
       || `<div class="b-empty">${emptyHTML("현황판", "진행 중이거나 예정된 프로젝트가 없어요")}</div>`;
+    // 줄을 누르면 지도에서 쓰는 상세 화면, "!" 를 누르면 인력 겹침 팝업
+    $("board-rows").querySelectorAll(".b-row").forEach((el) => {
+      const r = rows[+el.dataset.ri];
+      el.onclick = () => openDetail((lastModel && lastModel.groups || []).find((g) => g.no === r.no));
+    });
+    $("board-rows").querySelectorAll(".ld[data-ov]").forEach((b) => {
+      const k = +b.dataset.ov;
+      b.onclick = (e) => { e.stopPropagation(); openOverlap(ovRow[k], ovList[k]); };
+    });
     const n = boardScroll() ? 1 : boardPages();
     $("board-pager").innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => `<i class="${k === boardPage ? "on" : ""}">${k + 1}</i>`).join("") : "";
   }
