@@ -191,6 +191,7 @@
     svg("g", { id: "city-layer" }, root);
     svg("g", { id: "connector-layer" }, root);
     svg("g", { id: "pin-layer" }, root);
+    drawHome(root);
     carEl = buildCar(root);
   }
 
@@ -224,51 +225,99 @@
   }
   let carDir = 1, carFace = 1, carScaleX = 1, lastNow = 0, spin = 0, coastAt = 0;
 
-  // ── 자동차: 프로젝트 핀(현장)을 차례로 들렀다가 사무소(천안)로 돌아오기를 반복
-  //    핀이 하나도 없으면 예전처럼 해안선을 따라 한 바퀴씩 돎
-  const CAR_SPEED = 90;      // px/s (현장 사이 이동)
-  const CAR_PAUSE = 2.5;     // 현장에 도착하면 잠깐 멈춤(초)
-  const CAR_SIDE = 52;       // 핀을 가리지 않게 핀 옆에 섬
-  let carStops = [], carTour = [], carLeg = null, carPos = null, carWait = 0;
+  // ── 자동차: 천안(사무소) → 현장 → 천안 → 다음 현장 → 천안 … 을 반복 (도 경계선을 따라 달림)
+  //    현장 = 지금 지도에 핀이 있는 곳. 프로젝트가 끝나 핀이 없어지면 다음 출발부터 빠지고, 새 핀은 저절로 들어감
+  //    핀이 하나도 없으면 예전처럼 해안선을 따라 돎
+  const CAR_SPEED = 55;      // px/s
+  const CAR_PAUSE = 1;       // 현장·사무소에 도착하면 멈추는 시간(초)
+  const CAR_SIDE = 40;       // 핀을 가리지 않게 핀 왼쪽에 섬
+  let carStops = [], carNext = 0, carAtHome = true, carLeg = null, carPos = null, carWait = 0, roadGraph = null;
 
   function homePoint() {
     const h = CFG.car_home || { name: "천안", lat: 36.815, lon: 127.114 };
     return project(h.lat, h.lon);
   }
-  function setCarStops(pins) {
-    // 같은 자리 핀은 한 번만
-    const seen = new Set();
-    carStops = pins.filter((p) => { const k = Math.round(p.x) + "," + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((p) => ({ x: p.x, y: p.y }));
-    carTour = [];       // 다음 출발 때 새 목록으로 경로를 다시 짬 (지금 달리는 구간은 끝까지)
-    if (!carStops.length) carLeg = null;
+  function drawHome(root) {
+    const h = homePoint(), name = (CFG.car_home && CFG.car_home.name) || "천안";
+    const g = svg("g", { id: "home-mark" }, root);
+    svg("rect", { x: h.x - 6, y: h.y - 6, width: 12, height: 12, rx: 3, fill: "#e3263b", stroke: "#fff", "stroke-width": 2.5 }, g);
+    svg("text", { class: "home-label", x: h.x + 11, y: h.y + 5 }, g).textContent = name;
   }
-  // 가까운 곳부터 차례로 들르는 순서 (지그재그 줄이기)
-  function planTour(from) {
-    const left = carStops.slice(), tour = [];
-    let cur = from;
-    while (left.length) {
-      let k = 0;
-      left.forEach((p, i) => { if (Math.hypot(p.x - cur.x, p.y - cur.y) < Math.hypot(left[k].x - cur.x, left[k].y - cur.y)) k = i; });
-      cur = left.splice(k, 1)[0];
-      tour.push(cur);
+
+  // 도 경계선(지도 그림의 선)을 길로 쓰는 그래프. 도끼리 맞닿은 선(구분선)을 해안선보다 우선함
+  function buildRoads() {
+    const id = new Map(), xs = [], ys = [], edges = new Map();
+    const node = (x, y) => { const k = x + "," + y; if (!id.has(k)) { id.set(k, xs.length); xs.push(+x); ys.push(+y); } return id.get(k); };
+    for (const p of M.provinces) {
+      for (const sub of p.d.split(/Z/i)) {
+        const pts = [...sub.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => node(m[1], m[2]));
+        for (let k = 0; k < pts.length; k++) {
+          const a = pts[k], b = pts[(k + 1) % pts.length];
+          if (a === b) continue;
+          const key = a < b ? a + "-" + b : b + "-" + a;
+          edges.set(key, (edges.get(key) || 0) + 1);
+        }
+      }
     }
-    tour.push(homePoint());
-    return tour;
+    const adj = xs.map(() => []);
+    for (const [key, n] of edges) {
+      const [a, b] = key.split("-").map(Number), w = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]) * (n > 1 ? 1 : 4);
+      adj[a].push([b, w]); adj[b].push([a, w]);
+    }
+    const shared = new Set();
+    for (const [key, n] of edges) if (n > 1) key.split("-").forEach((v) => shared.add(+v));
+    return { xs, ys, adj, shared: [...shared] };
   }
-  // 핀 왼쪽 아래에 주차 (오른쪽엔 지역 이름이 있어서 가리지 않게)
-  const parkAt = (p) => ({ x: p.x - CAR_SIDE, y: Math.max(p.y + 10, CAR_MIN_Y) });
+  function nearestNode(p) {
+    const R = roadGraph; let best = -1, bd = Infinity;
+    for (const v of R.shared) { const d = Math.hypot(R.xs[v] - p.x, R.ys[v] - p.y); if (d < bd) { bd = d; best = v; } }
+    return best;
+  }
+  function roadPath(from, to) {
+    if (!roadGraph) roadGraph = buildRoads();
+    const R = roadGraph, s = nearestNode(from), t = nearestNode(to);
+    const dist = new Float64Array(R.xs.length).fill(Infinity), prev = new Int32Array(R.xs.length).fill(-1);
+    const heap = [[0, s]]; dist[s] = 0;
+    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    while (heap.length) {
+      const [d, u] = pop();
+      if (u === t) break;
+      if (d > dist[u]) continue;
+      for (const [v, w] of R.adj[u]) if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push([d + w, v]); }
+    }
+    const pts = [];
+    for (let v = t; v !== -1; v = prev[v]) pts.unshift({ x: R.xs[v], y: R.ys[v] });
+    if (pts.length < 2 && dist[t] === Infinity) return [from, to];
+    return [from, ...pts, to];
+  }
+
+  function setCarStops(pins) {
+    const seen = new Set();
+    // 지도 위쪽(서울)부터 아래쪽 순서로 차례로 방문
+    carStops = pins.filter((p) => { const k = Math.round(p.x) + "," + Math.round(p.y); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((p) => ({ x: p.x, y: p.y })).sort((a, b) => a.y - b.y || a.x - b.x);
+    if (!carStops.length) carLeg = null;
+    carNext %= Math.max(1, carStops.length);
+  }
+  const parkAt = (p) => ({ x: p.x - CAR_SIDE, y: p.y + 8 });
   function nextLeg() {
-    if (!carTour.length) carTour = planTour(carPos);
-    const to = parkAt(carTour.shift());
-    const d = Math.hypot(to.x - carPos.x, to.y - carPos.y);
-    // 살짝 휘어진 길 (직선보다 자연스럽게)
-    const mx = (carPos.x + to.x) / 2, my = (carPos.y + to.y) / 2;
-    const c = { x: mx - (to.y - carPos.y) * 0.18, y: my + (to.x - carPos.x) * 0.18 };
-    carLeg = { a: { ...carPos }, c, b: to, t: 0, dur: Math.max(1.2, d / CAR_SPEED) };
+    let target;
+    if (carAtHome) { target = carStops[carNext % carStops.length]; carNext = (carNext + 1) % carStops.length; }
+    else target = homePoint();
+    carAtHome = !carAtHome;
+    const pts = roadPath(carPos, parkAt(target)), cum = [0];
+    for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
+    const len = cum[cum.length - 1];
+    carLeg = { pts, cum, len, t: 0, dur: Math.max(1, len / CAR_SPEED) };
   }
-  const bez = (L, t) => ({ x: (1 - t) * (1 - t) * L.a.x + 2 * (1 - t) * t * L.c.x + t * t * L.b.x,
-                           y: (1 - t) * (1 - t) * L.a.y + 2 * (1 - t) * t * L.c.y + t * t * L.b.y });
+  function legPoint(L, d) {
+    d = Math.max(0, Math.min(L.len, d));
+    let lo = 0, hi = L.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L.cum[m] <= d) lo = m; else hi = m; }
+    const a = L.pts[lo], b = L.pts[hi], seg = L.cum[hi] - L.cum[lo] || 1, f = (d - L.cum[lo]) / seg;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  }
 
   function drawCar(p, dirX, step, dt) {
     if (dirX < -0.3) carFace = -1; else if (dirX > 0.3) carFace = 1;
@@ -291,9 +340,12 @@
           if (!carLeg) nextLeg();
           const L = carLeg, before = carPos;
           L.t = Math.min(1, L.t + dt / L.dur);
-          const e = L.t < 0.5 ? 2 * L.t * L.t : 1 - Math.pow(-2 * L.t + 2, 2) / 2; // 천천히 출발·도착
-          carPos = bez(L, e);
-          const ahead = bez(L, Math.min(1, e + 0.02)), back = bez(L, Math.max(0, e - 0.02));
+          // 처음과 끝 1초 정도만 부드럽게 가속·감속
+          const r = Math.min(0.5, 1 / L.dur), tt = L.t;
+          const e = tt < r ? (tt * tt) / (2 * r * (1 - r)) : tt > 1 - r ? 1 - ((1 - tt) * (1 - tt)) / (2 * r * (1 - r)) : (tt - r / 2) / (1 - r);
+          const d = e * L.len;
+          carPos = legPoint(L, d);
+          const ahead = legPoint(L, d + 40), back = legPoint(L, d - 40);
           drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt);
           if (L.t >= 1) { carLeg = null; carWait = CAR_PAUSE; }
         }
