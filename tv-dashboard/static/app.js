@@ -240,56 +240,79 @@
   function drawHome(root) {
     const h = homePoint(), name = (CFG.car_home && CFG.car_home.name) || "천안";
     const g = svg("g", { id: "home-mark" }, root);
-    svg("rect", { x: h.x - 6, y: h.y - 6, width: 12, height: 12, rx: 3, fill: "#e3263b", stroke: "#fff", "stroke-width": 2.5 }, g);
-    svg("text", { class: "home-label", x: h.x + 11, y: h.y + 5 }, g).textContent = name;
+    // 작은 공장 아이콘 (톱니 지붕 + 굴뚝) + ABB 로고 + 이름
+    const f = svg("g", { transform: `translate(${h.x - 14},${h.y - 22})` }, g);
+    f.innerHTML = `<path d="M1,24 V11 L8,7 V11 L15,7 V11 L22,7 V2 H26 V24 Z" fill="#2a2f3b" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="5" y="15" width="4" height="4" fill="#fff"/><rect x="12" y="15" width="4" height="4" fill="#fff"/><rect x="19" y="15" width="4" height="4" fill="#fff"/>`;
+    const lw = 30, lh = (30 * 66) / 174;
+    svg("rect", { x: h.x + 15, y: h.y - 26, width: lw + 8, height: lh + 6, rx: 3, fill: "#fff" }, g);
+    svg("image", { href: "abb-logo.png", x: h.x + 19, y: h.y - 23, width: lw, height: lh }, g);
+    svg("text", { class: "home-label", x: h.x + 16, y: h.y + 10 }, g).textContent = name;
   }
 
-  // 도 경계선(지도 그림의 선)을 길로 쓰는 그래프. 도끼리 맞닿은 선(구분선)을 해안선보다 우선함
+  // 고속도로망을 단순화한 길 (길은 그리지 않고 차가 이 길을 따라 부드럽게 달림)
+  const HW_NODES = {
+    서울: [37.55, 127.0], 인천: [37.46, 126.7], 수원: [37.27, 127.06], 평택: [36.99, 127.09], 천안: [36.815, 127.114],
+    당진: [36.89, 126.63], 서산: [36.78, 126.45], 보령: [36.33, 126.61], 군산: [35.97, 126.74], 목포: [34.81, 126.39],
+    공주: [36.45, 127.12], 논산: [36.2, 127.09], 청주: [36.64, 127.49], 대전: [36.35, 127.38], 전주: [35.82, 127.15],
+    광주: [35.16, 126.85], 순천: [34.95, 127.49], 여수: [34.76, 127.66], 진주: [35.18, 128.11], 창원: [35.23, 128.58],
+    부산: [35.18, 129.07], 울산: [35.54, 129.31], 경주: [35.86, 129.22], 포항: [36.02, 129.34], 대구: [35.87, 128.6],
+    구미: [36.12, 128.34], 김천: [36.12, 128.11], 충주: [36.99, 127.93], 원주: [37.34, 127.92], 강릉: [37.75, 128.88],
+    삼척: [37.45, 129.16], 안동: [36.57, 128.73], 영덕: [36.41, 129.37],
+  };
+  const HW_ROADS = [
+    "서울-수원-천안-대전-김천-구미-대구-경주-부산", "경주-울산-부산", "경주-포항",   // 경부 · 울산 · 포항
+    "서울-인천", "인천-평택-당진-서산-보령-군산-목포", "수원-평택-천안",               // 서해안
+    "천안-공주-논산-전주", "대전-논산", "전주-광주-목포",                               // 논산천안 · 호남
+    "광주-순천-여수", "순천-진주-창원-부산", "대전-진주",                               // 남해 · 통영대전
+    "천안-청주-충주-원주-서울", "원주-강릉-삼척-영덕-포항", "원주-안동-대구", "충주-김천", "안동-영덕", "청주-대전",
+  ];
   function buildRoads() {
-    const id = new Map(), xs = [], ys = [], edges = new Map();
-    const node = (x, y) => { const k = x + "," + y; if (!id.has(k)) { id.set(k, xs.length); xs.push(+x); ys.push(+y); } return id.get(k); };
-    for (const p of M.provinces) {
-      for (const sub of p.d.split(/Z/i)) {
-        const pts = [...sub.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => node(m[1], m[2]));
-        for (let k = 0; k < pts.length; k++) {
-          const a = pts[k], b = pts[(k + 1) % pts.length];
-          if (a === b) continue;
-          const key = a < b ? a + "-" + b : b + "-" + a;
-          edges.set(key, (edges.get(key) || 0) + 1);
-        }
+    const pt = {}, adj = {};
+    for (const [n, [la, lo]] of Object.entries(HW_NODES)) { pt[n] = project(la, lo); adj[n] = []; }
+    pt["천안"] = homePoint();
+    for (const r of HW_ROADS) {
+      const ns = r.split("-");
+      for (let k = 1; k < ns.length; k++) {
+        const a = ns[k - 1], b = ns[k], w = Math.hypot(pt[a].x - pt[b].x, pt[a].y - pt[b].y);
+        adj[a].push([b, w]); adj[b].push([a, w]);
       }
     }
-    const adj = xs.map(() => []);
-    for (const [key, n] of edges) {
-      const [a, b] = key.split("-").map(Number), w = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]) * (n > 1 ? 1 : 4);
-      adj[a].push([b, w]); adj[b].push([a, w]);
-    }
-    const shared = new Set();
-    for (const [key, n] of edges) if (n > 1) key.split("-").forEach((v) => shared.add(+v));
-    return { xs, ys, adj, shared: [...shared] };
+    return { pt, adj };
   }
-  function nearestNode(p) {
-    const R = roadGraph; let best = -1, bd = Infinity;
-    for (const v of R.shared) { const d = Math.hypot(R.xs[v] - p.x, R.ys[v] - p.y); if (d < bd) { bd = d; best = v; } }
-    return best;
-  }
+  const nearestHW = (p) => Object.keys(roadGraph.pt).reduce((a, n) =>
+    Math.hypot(roadGraph.pt[n].x - p.x, roadGraph.pt[n].y - p.y) < Math.hypot(roadGraph.pt[a].x - p.x, roadGraph.pt[a].y - p.y) ? n : a);
   function roadPath(from, to) {
     if (!roadGraph) roadGraph = buildRoads();
-    const R = roadGraph, s = nearestNode(from), t = nearestNode(to);
-    const dist = new Float64Array(R.xs.length).fill(Infinity), prev = new Int32Array(R.xs.length).fill(-1);
-    const heap = [[0, s]]; dist[s] = 0;
-    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    while (heap.length) {
-      const [d, u] = pop();
-      if (u === t) break;
-      if (d > dist[u]) continue;
-      for (const [v, w] of R.adj[u]) if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push([d + w, v]); }
+    const { pt, adj } = roadGraph, s = nearestHW(from), t = nearestHW(to);
+    const dist = { [s]: 0 }, prev = {}, todo = new Set(Object.keys(pt));
+    while (todo.size) {
+      let u = null;
+      for (const n of todo) if (dist[n] !== undefined && (u === null || dist[n] < dist[u])) u = n;
+      if (u === null || u === t) break;
+      todo.delete(u);
+      for (const [v, w] of adj[u]) if (dist[v] === undefined || dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
     }
-    const pts = [];
-    for (let v = t; v !== -1; v = prev[v]) pts.unshift({ x: R.xs[v], y: R.ys[v] });
-    if (pts.length < 2 && dist[t] === Infinity) return [from, to];
-    return [from, ...pts, to];
+    const via = [];
+    for (let n = t; n; n = prev[n]) via.unshift(pt[n]);
+    if (via[0] !== pt[s]) via.length = 0;
+    // 출발·도착 바로 옆 갈림목은 건너뜀 (되돌아가는 움직임 방지)
+    const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 80;
+    if (via.length && near(from, via[0])) via.shift();
+    if (via.length && near(to, via[via.length - 1])) via.pop();
+    const ctrl = [from, ...via, to];
+    // 꺾이는 곳을 둥글게 (Catmull-Rom 곡선)
+    const out = [];
+    for (let k = 0; k < ctrl.length - 1; k++) {
+      const p0 = ctrl[Math.max(0, k - 1)], p1 = ctrl[k], p2 = ctrl[k + 1], p3 = ctrl[Math.min(ctrl.length - 1, k + 2)];
+      for (let q = 0; q < 12; q++) {
+        const u = q / 12, u2 = u * u, u3 = u2 * u;
+        const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
+        out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+      }
+    }
+    out.push(to);
+    return out;
   }
 
   function setCarStops(pins) {
@@ -300,13 +323,13 @@
     if (!carStops.length) carLeg = null;
     carNext %= Math.max(1, carStops.length);
   }
-  const parkAt = (p) => ({ x: p.x - CAR_SIDE, y: p.y + 8 });
+  const parkAt = (p, home) => ({ x: p.x - (home ? 56 : CAR_SIDE), y: p.y + 8 });
   function nextLeg() {
     let target;
     if (carAtHome) { target = carStops[carNext % carStops.length]; carNext = (carNext + 1) % carStops.length; }
     else target = homePoint();
     carAtHome = !carAtHome;
-    const pts = roadPath(carPos, parkAt(target)), cum = [0];
+    const pts = roadPath(carPos, parkAt(target, carAtHome)), cum = [0];
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
     const len = cum[cum.length - 1];
     carLeg = { pts, cum, len, t: 0, dur: Math.max(1, len / CAR_SPEED) };
@@ -334,7 +357,7 @@
     lastNow = now;
     if (carEl && $("page-map").classList.contains("active")) {
       if (carStops.length) {
-        if (!carPos) carPos = parkAt(homePoint());
+        if (!carPos) carPos = parkAt(homePoint(), true);
         if (carWait > 0) { carWait -= dt; drawCar(carPos, 0, 0, dt); }
         else {
           if (!carLeg) nextLeg();
@@ -345,7 +368,7 @@
           const e = tt < r ? (tt * tt) / (2 * r * (1 - r)) : tt > 1 - r ? 1 - ((1 - tt) * (1 - tt)) / (2 * r * (1 - r)) : (tt - r / 2) / (1 - r);
           const d = e * L.len;
           carPos = legPoint(L, d);
-          const ahead = legPoint(L, d + 40), back = legPoint(L, d - 40);
+          const ahead = legPoint(L, d + 30), back = legPoint(L, d - 30);
           drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt);
           if (L.t >= 1) { carLeg = null; carWait = CAR_PAUSE; }
         }

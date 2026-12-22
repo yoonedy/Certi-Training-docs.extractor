@@ -371,4 +371,4 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .card.warn .level.EXTREME { background: #9e0f22; animation: warnPulse 1.6s ease-in-out infinite; }
 .card.warn .who { color: var(--ink); }
 @keyframes warnPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(158, 15, 34, .45); } 50% { box-shadow: 0 0 0 6px rgba(158, 15, 34, 0); } }
-.home-label { font-size: 15px; font-weight: 800; fill: #c01a2f; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.home-label { font-size: 15px; font-weight: 800; fill: #2a2f3b; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
