@@ -462,13 +462,13 @@
   // 기본은 전체 목록을 손가락으로 위아래 스크롤 (config board_scroll: false 면 7건씩 장 넘기기)
   const boardScroll = () => CFG.board_scroll !== false && !params.has("board");
   const daysTo = (a, b) => Math.round((b - a) / 86400000);
-  const PH_SHORT = { abb: "제작", fat: "FAT", del: "납품", site: "현장" };
+  const PH_SHORT = { abb: "ABB", fat: "FAT", del: "납품", site: "현장" };
   const PH_LONG = { abb: "ABB work", fat: "FAT", del: "납품", site: "현장작업" };
 
   // 왼쪽 상태 칸 (모든 줄이 같은 크기 → 프로젝트 이름이 같은 자리에서 시작)
   function boardStatus(r, t) {
     const st = r.st, soon = CFG.imminent_days ?? 14;
-    const short = (l) => l.replace("현장작업", "현장").replace(/ABB Work/i, "제작");
+    const short = (l) => l.replace("현장작업", "현장").replace(/ABB Work/i, "ABB");
     if (st.annual) return ["annual", "연간", "계약"];
     if (st.next && st.days <= soon) return ["soon", st.days === 0 ? "오늘" : `D-${st.days}`, short(st.next.label)];
     if (st.phase) return [st.phase, PH_SHORT[st.phase], "진행 중"];
@@ -484,7 +484,10 @@
       return tier * 100000 + Math.min(99999, st.next ? st.days : daysTo(t, st.end));
     };
     board.rows.sort((a, b) => rank(a) - rank(b));
-    const months = board.months, rows = board.rows;
+    // 연간계약은 긴 막대 대신 맨 아래 한 칸에 모아서 보여줌 (일정이 있는 프로젝트가 한 화면에 더 많이)
+    board.annual = board.rows.filter((r) => r.st.annual);
+    board.rows = board.rows.filter((r) => !r.st.annual);
+    const months = board.months, rows = board.rows.concat(board.annual);
     const nextMonth = new Date(t.getFullYear(), t.getMonth() + 1, 1), afterNext = new Date(t.getFullYear(), t.getMonth() + 2, 1);
     const count = (f) => rows.filter(f).length;
     $("board-sum").innerHTML = `
@@ -492,6 +495,7 @@
       <div class="kpi site"><b>${count((r) => r.st.phase === "site")}</b><span>현장작업 중</span></div>
       <div class="kpi soon"><b>${count((r) => r.st.next && r.st.days <= (CFG.imminent_days ?? 14))}</b><span>2주 내 일정</span></div>
       <div class="kpi fat"><b>${count((r) => r.phases.some((p) => p.key === "fat" && p.s >= nextMonth && p.s < afterNext))}</b><span>다음 달 FAT</span></div>
+      ${updStamp(data.updated, t)}
       <div class="b-key"><span><i class="k-abb"></i>ABB work</span><span><i class="k-fat"></i>FAT·납품 🚚</span>
         <span><i class="k-site"></i>현장작업</span><span><i class="k-today"></i>오늘</span></div>`;
     const todayLeft = (board.today / 12) * 100;
@@ -554,6 +558,31 @@
     return n || name;
   }
 
+  // 짧은 별명: 엑셀의 '표시 이름'(title) → config.json aliases → 관리용 표시를 뺀 이름
+  function displayName(r) {
+    if (r.title) return r.title;
+    const low = (r.name || "").toLowerCase();
+    const key = Object.keys(CFG.aliases || {}).find((k) => low.includes(k.toLowerCase()));
+    return key ? CFG.aliases[key] : boardName(r.name);
+  }
+
+  // 연간계약 모음 칸 (맨 아래 한 칸)
+  function annualHTML() {
+    const list = (board && board.annual) || [];
+    if (!list.length) return "";
+    return `<div class="b-annual"><div class="a-head"><div class="st annual"><b>연간</b><small>계약 ${list.length}건</small></div></div>
+      <div class="a-list">${list.map((r) => `<div class="a-item"><b>${esc(displayName(r))}</b>
+        <span>PM ${esc(r.pm)}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""} · ~${yymmdd(r.st.end)}</span></div>`).join("")}</div></div>`;
+  }
+
+  // 일정이 언제 기준인지 (7일 넘게 안 바뀌면 주황색)
+  function updStamp(updated, t) {
+    const d = updated ? new Date(String(updated).replace(" ", "T")) : null;
+    if (!d || isNaN(d)) return "";
+    const old = daysTo(d, t) > 7;
+    return `<div class="b-upd${old ? " old" : ""}"><span>일정 업데이트</span><b>${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</b>${old ? "<small>7일 넘게 안 바뀜</small>" : ""}</div>`;
+  }
+
   function renderBoardPage() {
     if (!board) return;
     const t = today();
@@ -561,21 +590,22 @@
     const todayLeft = (board.today / 12) * 100;
     $("board-rows").innerHTML = rows.map((r) => {
       const [cls, big, small] = boardStatus(r, t);
-      const next = r.st.next ? `${yymmdd(r.st.next.date)} ${r.st.next.label}` : r.st.annual ? `~${yymmdd(r.st.end)} 계약` : "";
+      const next = r.st.next ? `${yymmdd(r.st.next.date)} ${r.st.next.label.replace(/ABB Work/i, "ABB work")}` : "";
       const { bars, lanes } = boardBars(r);
       const H = 92 + (lanes - 1) * 36, laneH = lanes * 36 - 6;
       const left = Math.round(daysTo(t, r.st.end) / 30.4);
       return `<div class="b-grid b-row" style="min-height:${H}px">
         <div class="r-info">
           <div class="st ${cls}"><b>${esc(big)}</b><small>${esc(small)}</small></div>
-          <div class="txt"><div class="nm" title="${esc(r.name)}">${esc(boardName(r.name))}</div>
+          <div class="txt"><div class="nm" title="${esc(r.name)}">${esc(displayName(r))}</div>
             <div class="who"><span class="no">KR-${esc(r.no)}</span>${r.pm ? `PM <b>${esc(r.pm)}</b>` : ""}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""}</div>
             ${next ? `<div class="nx"><i>다음</i>${esc(next)}</div>` : ""}</div>
         </div>
         <div class="r-track"><i class="nowcol"></i><i class="today" style="left:${todayLeft.toFixed(3)}%"></i><div class="lanes" style="height:${laneH}px">${bars.map((b) => barHTML(b, b.lane * 36)).join("")}</div></div>
         <div class="r-end"><b>${String(r.st.end.getFullYear()).slice(2)}.${pad(r.st.end.getMonth() + 1)}</b><span>${left <= 0 ? "이번 달" : left + "개월 남음"}</span></div>
       </div>`;
-    }).join("") || `<div class="b-empty">${emptyHTML("현황판", "진행 중이거나 예정된 프로젝트가 없어요")}</div>`;
+    }).join("") + (boardScroll() || boardPage === boardPages() - 1 ? annualHTML() : "")
+      || `<div class="b-empty">${emptyHTML("현황판", "진행 중이거나 예정된 프로젝트가 없어요")}</div>`;
     const n = boardScroll() ? 1 : boardPages();
     $("board-pager").innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => `<i class="${k === boardPage ? "on" : ""}">${k + 1}</i>`).join("") : "";
   }
