@@ -345,3 +345,6 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .b-load { height: auto; min-height: 40px; }
 .b-load .b-cell { flex-direction: column; gap: 3px; padding: 4px 0; }
 .b-load .pill { font-size: 12px; padding: 1px 7px; }
+/* 인력 부하 이름표: 푸른 계열 + 검은 글씨 (주의 = 연한 파랑, 과부하 = 진한 파랑) */
+.pill.high { background: #dce9fb; color: #1d2230; border: 1px solid #a9c6f0; }
+.pill.extreme { background: #9fc0f2; color: #1d2230; border: 1px solid #6f9de6; }
