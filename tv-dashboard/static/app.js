@@ -200,17 +200,24 @@
     const g = svg("g", { id: "car" }, parent);
     const body = svg("g", { transform: "translate(-34,-44)" }, g);
     body.innerHTML = `
+      <defs>
+        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f3f7"/><stop offset="1" stop-color="#c9cfda"/></linearGradient>
+        <linearGradient id="carShirt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b92f0"/><stop offset="1" stop-color="#2456b8"/></linearGradient>
+        <radialGradient id="carTire" cx=".35" cy=".35" r=".75"><stop offset="0" stop-color="#4a5163"/><stop offset="1" stop-color="#161a22"/></radialGradient>
+      </defs>
+      <ellipse cx="35" cy="46.5" rx="33" ry="4.2" fill="rgba(20,25,40,.22)"/>
       <rect x="19" y="13" width="5" height="12" rx="2" fill="#4a5160" stroke="#2a2f3b" stroke-width="1.6"/>
-      <path d="M26,25 L26,17 Q26,13.5 30,13.5 L34,13.5 Q37.5,13.5 37.5,17 L37.5,25Z" fill="#2f6fe0" stroke="#2a2f3b" stroke-width="1.6"/>
+      <path d="M26,25 L26,17 Q26,13.5 30,13.5 L34,13.5 Q37.5,13.5 37.5,17 L37.5,25Z" fill="url(#carShirt)" stroke="#2a2f3b" stroke-width="1.6"/>
       <path d="M37,18 L41,22" stroke="#2a2f3b" stroke-width="2.2" stroke-linecap="round"/>
       <circle cx="31.5" cy="8" r="5.5" fill="#f6d7b8" stroke="#2a2f3b" stroke-width="1.6"/>
       <path d="M25,6.5 Q25.5,-1 31.5,-1 Q37.5,-1 38,6.5 Z" fill="#f7c21b" stroke="#2a2f3b" stroke-width="1.6"/>
       <rect x="23.5" y="5.4" width="16.5" height="2.4" rx="1.2" fill="#f7c21b" stroke="#2a2f3b" stroke-width="1.2"/>
       <path d="M44,23.5 L40.5,13 L42.5,13 L47,23.5Z" fill="#cfe3f3" stroke="#2a2f3b" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M2,38 L2,30 Q2,25.5 8,25 L60,24.5 Q68,25.5 68,31 L68,38 Q68,40 66,40 L4,40 Q2,40 2,38Z" fill="#fff" stroke="#2a2f3b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M2,38 L2,30 Q2,25.5 8,25 L60,24.5 Q68,25.5 68,31 L68,38 Q68,40 66,40 L4,40 Q2,40 2,38Z" fill="url(#carBody)" stroke="#2a2f3b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M7,27.5 L61,27 Q65,27.6 65.5,30" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
       <image class="car-logo" href="abb-logo.png" x="23" y="28.3" width="24" height="${(24 * 66 / 174).toFixed(3)}" preserveAspectRatio="xMidYMid meet"/>
-      <g class="wheel" transform="translate(16,40)"><circle r="6.5" fill="#2a2f3b"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
-      <g class="wheel" transform="translate(54,40)"><circle r="6.5" fill="#2a2f3b"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
+      <g class="wheel" transform="translate(16,40)"><circle r="6.5" fill="url(#carTire)"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
+      <g class="wheel" transform="translate(54,40)"><circle r="6.5" fill="url(#carTire)"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
 `;
     return g;
   }
@@ -329,7 +336,17 @@
     if (carAtHome) { target = carStops[carNext % carStops.length]; carNext = (carNext + 1) % carStops.length; }
     else target = homePoint();
     carAtHome = !carAtHome;
-    const pts = roadPath(carPos, parkAt(target, carAtHome)), cum = [0];
+    let pts;
+    if (carAtHome) pts = roadPath(carPos, parkAt(target, true));
+    else {
+      // 현장: 핀 둘레를 로터리처럼 한 바퀴 돌고 그대로 빠져나감 (멈추지 않음)
+      const c = { x: target.x, y: target.y - 18 }, R = 58;
+      const a0 = Math.atan2(carPos.y - c.y, carPos.x - c.x);
+      const at = (a) => ({ x: c.x + R * Math.cos(a), y: c.y + R * Math.sin(a) });
+      pts = roadPath(carPos, at(a0));
+      for (let k = 1; k <= 36; k++) pts.push(at(a0 - (k / 36) * Math.PI * 2)); // 화면에서 반시계 방향
+    }
+    const cum = [0];
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
     const len = cum[cum.length - 1];
     carLeg = { pts, cum, len, t: 0, dur: Math.max(1, len / CAR_SPEED) };
@@ -370,7 +387,7 @@
           carPos = legPoint(L, d);
           const ahead = legPoint(L, d + 30), back = legPoint(L, d - 30);
           drawCar(carPos, (ahead.x - back.x) / (Math.hypot(ahead.x - back.x, ahead.y - back.y) || 1), Math.hypot(carPos.x - before.x, carPos.y - before.y), dt);
-          if (L.t >= 1) { carLeg = null; carWait = CAR_PAUSE; }
+          if (L.t >= 1) { carLeg = null; carWait = carAtHome ? CAR_PAUSE : 0; }
         }
       } else if (carPath && carLen) {
         // 핀이 없을 때: 해안선 한 바퀴
