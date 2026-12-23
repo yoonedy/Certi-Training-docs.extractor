@@ -544,22 +544,28 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .b-load .pill[data-m], .b-annual .a-item[data-ai] { cursor: pointer; }
 .b-annual .a-item[data-ai]:active, .b-load .pill[data-m]:active { transform: scale(.97); }
 
-/* ───────── 4. 웰컴 보드 ───────── */
-#page-welcome { --wb1: #e30613; --wb2: #7d0a1c; --wbk: "WELCOME"; padding: 0 0 52px; color: #fff; overflow: hidden;
-  background: radial-gradient(1200px 700px at 85% 20%, rgba(255,255,255,.14), transparent 60%), linear-gradient(125deg, var(--wb1), var(--wb2)); }
-#page-welcome.event { --wb1: #3a4ed8; --wb2: #1b1f5e; }
-#page-welcome.notice { --wb1: #3b4150; --wb2: #191c24; }
-#page-welcome .wb { position: relative; height: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 72px; padding: 0 140px; }
-#page-welcome .wb::before { content: ""; position: absolute; right: -180px; bottom: -260px; width: 900px; height: 900px; border-radius: 50%;
-  border: 90px solid rgba(255,255,255,.06); pointer-events: none; }
-#page-welcome .wb-kind { display: inline-flex; align-items: center; gap: 14px; font: 800 26px/1 var(--sq, sans-serif); letter-spacing: .32em; text-transform: uppercase; opacity: .92; }
-#page-welcome .wb-kind i { width: 54px; height: 54px; border-radius: 16px; background: rgba(255,255,255,.16); display: grid; place-items: center; font-style: normal; font-size: 30px; letter-spacing: 0; }
-#page-welcome.notice .wb-kind i { background: #f5b301; color: #191c24; }
-#page-welcome .wb-title { margin: 34px 0 0; font: 800 104px/1.12 var(--sq, sans-serif); letter-spacing: -.01em; word-break: keep-all; text-wrap: balance; }
-#page-welcome .wb-title.long { font-size: 80px; }
-#page-welcome .wb-sub { margin: 36px 0 0; font-size: 40px; line-height: 1.5; font-weight: 600; opacity: .92; white-space: pre-line; word-break: keep-all; }
-#page-welcome .wb-bar { margin-top: 56px; width: 160px; height: 8px; border-radius: 4px; background: #fff; opacity: .9; }
-#page-welcome.notice .wb-bar { background: #f5b301; }
-#page-welcome .wb-img { width: 620px; height: 620px; border-radius: 36px; background: #fff; display: grid; place-items: center; padding: 48px; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
-#page-welcome .wb-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
-#page-welcome .wb-logo { position: absolute; left: 140px; bottom: 40px; font: 800 22px/1 var(--sq, sans-serif); letter-spacing: .2em; opacity: .7; }
+/* ───────── 4. 웰컴 보드 ─────────
+   밝은 바탕(기본) · 어두운 바탕(.dark). 종류마다 강조색만 바뀜: 환영 빨강 / 행사 파랑 / 안내 노랑 */
+#page-welcome { --acc: #e30613; --bg: #f8f7f4; --ink1: #14171f; --ink2: #5b6273; --rule: #e4e1da;
+  padding: 0 0 52px; background: var(--bg); color: var(--ink1); overflow: hidden; }
+#page-welcome.event { --acc: #2f6fe0; }
+#page-welcome.notice { --acc: #e0a100; }
+#page-welcome.dark { --bg: #12151c; --ink1: #ffffff; --ink2: #aab1bf; --rule: #2a2f3b;
+  background: radial-gradient(1400px 800px at 15% 0%, rgba(255,255,255,.06), transparent 60%), var(--bg); }
+#page-welcome .wb { position: relative; height: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto;
+  column-gap: 96px; padding: 0 150px 0 170px; }
+#page-welcome .wb::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--acc); }
+#page-welcome .wb-main { align-self: center; max-width: 1180px; }
+#page-welcome .wb-kind { display: flex; align-items: center; gap: 22px; color: var(--acc); font-weight: 800; font-size: 24px; letter-spacing: .38em; text-transform: uppercase; }
+#page-welcome .wb-kind::before { content: ""; width: 64px; height: 3px; background: currentColor; }
+#page-welcome .wb-title { margin: 40px 0 0; font-weight: 800; font-size: 100px; line-height: 1.14; letter-spacing: -.025em; word-break: keep-all; text-wrap: balance; }
+#page-welcome .wb-title.long { font-size: 78px; }
+#page-welcome .wb-sub { margin: 44px 0 0; padding-top: 40px; border-top: 1px solid var(--rule); max-width: 980px;
+  font-size: 36px; line-height: 1.6; font-weight: 500; color: var(--ink2); white-space: pre-line; word-break: keep-all; }
+#page-welcome .wb-side { align-self: center; width: 600px; height: 600px; border-radius: 28px; background: #fff; border: 1px solid var(--rule);
+  display: grid; place-items: center; padding: 60px; box-shadow: 0 24px 70px rgba(20, 23, 31, .08); }
+#page-welcome.dark .wb-side { border-color: transparent; box-shadow: 0 24px 70px rgba(0, 0, 0, .45); }
+#page-welcome .wb-side img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#page-welcome .wb-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center;
+  border-top: 1px solid var(--rule); padding: 26px 0 30px; font-size: 20px; font-weight: 700; letter-spacing: .22em; color: var(--ink2); text-transform: uppercase; }
+#page-welcome .wb-foot b { color: var(--ink1); font-weight: 800; letter-spacing: .12em; }

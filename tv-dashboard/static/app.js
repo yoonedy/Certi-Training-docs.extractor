@@ -1410,7 +1410,7 @@
 
   // ───────────────────────── 4. 웰컴 보드
   let WEL = null;
-  const WB_KIND = { welcome: ["★", "Welcome"], event: ["◆", "Event"], notice: ["!", "Notice"] };
+  const WB_KIND = { welcome: "Welcome", event: "Event", notice: "Notice" };
   function welcomeOn() {
     if (!WEL || !WEL.title) return false;
     if (params.get("welcome") === "preview") return true; // 입력 화면의 '미리 보기'
@@ -1427,13 +1427,16 @@
     pg.disabled = !on; pg.only = only;
     const el = $("page-welcome"), kind = WB_KIND[WEL.kind] ? WEL.kind : "welcome";
     el.className = "page " + kind + (el.classList.contains("active") ? " active" : "");
-    el.innerHTML = on ? `<div class="wb"><div class="wb-text">
-        <div class="wb-kind"><i>${WB_KIND[kind][0]}</i>${WB_KIND[kind][1]}</div>
-        <h2 class="wb-title${WEL.title.length > 24 ? " long" : ""}">${esc(WEL.title)}</h2>
-        ${WEL.sub ? `<p class="wb-sub">${esc(WEL.sub)}</p>` : ""}
-        <div class="wb-bar"></div></div>
-        ${WEL.image ? `<div class="wb-img"><img src="${esc(WEL.image)}" alt=""></div>` : ""}
-        <div class="wb-logo">ABB KOREA · AUEN</div></div>` : "";
+    if (params.get("wb") === "dark") el.classList.add("dark"); // 디자인 비교용
+    const d = today(), dateTxt = `${d.getFullYear()}. ${pad(d.getMonth() + 1)}. ${pad(d.getDate())}`;
+    el.innerHTML = on ? `<div class="wb">
+        <div class="wb-main">
+          <div class="wb-kind">${WB_KIND[kind]}</div>
+          <h2 class="wb-title${WEL.title.length > 24 ? " long" : ""}">${esc(WEL.title)}</h2>
+          ${WEL.sub ? `<p class="wb-sub">${esc(WEL.sub)}</p>` : ""}
+        </div>
+        ${WEL.image ? `<div class="wb-side"><img src="${esc(WEL.image)}" alt=""></div>` : ""}
+        <div class="wb-foot"><span><b>ABB Korea</b> · AUEN</span><span>${dateTxt}</span></div></div>` : "";
     // 켜지거나 꺼지면 페이지 순서를 다시 (이것만 띄우기면 바로 웰컴 보드로)
     if (changed && started && !params.has("page")) showPage(only ? 0 : pageIdx);
   }
