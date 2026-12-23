@@ -218,7 +218,6 @@
       <path d="M44,23.5 L40.5,13 L42.5,13 L47,23.5Z" fill="#cfe3f3" stroke="#2a2f3b" stroke-width="1.6" stroke-linejoin="round"/>
       <path d="M2,38 L2,30 Q2,25.5 8,25 L60,24.5 Q68,25.5 68,31 L68,38 Q68,40 66,40 L4,40 Q2,40 2,38Z" fill="url(#carBody)" stroke="#2a2f3b" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M7,27.5 L61,27 Q65,27.6 65.5,30" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
-      <image class="car-logo" href="abb-logo.png" x="23" y="28.3" width="24" height="${(24 * 66 / 174).toFixed(3)}" preserveAspectRatio="xMidYMid meet"/>
       <g class="wheel" transform="translate(16,40)"><circle r="6.5" fill="url(#carTire)"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
       <g class="wheel" transform="translate(54,40)"><circle r="6.5" fill="url(#carTire)"/><circle r="2.6" fill="#d6dbe4"/><path d="M0,-5.6V5.6M-5.6,0H5.6" stroke="#d6dbe4" stroke-width="1.4"/></g>
 `;
@@ -421,8 +420,7 @@
     if (dirX < -0.3) carFace = -1; else if (dirX > 0.3) carFace = 1;
     carScaleX += Math.max(-dt / 0.15, Math.min(dt / 0.15, carFace - carScaleX));
     const sx = Math.abs(carScaleX) < 0.05 ? 0.05 * Math.sign(carFace) : carScaleX;
-    carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.95)`);
-    carEl.querySelector(".car-logo").setAttribute("transform", sx < 0 ? "matrix(-1,0,0,1,70,0)" : "");
+    carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.63)`);   // 2/3 크기
     spin = (spin + (step / 6.5) * 180 / Math.PI) % 360;
     carEl.querySelectorAll(".wheel").forEach((w, i) => w.setAttribute("transform", `translate(${i ? 54 : 16},40) rotate(${spin.toFixed(1)})`));
   }

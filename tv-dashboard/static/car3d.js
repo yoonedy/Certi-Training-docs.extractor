@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 const SIZE = 190;            // 캔버스 크기(지도 좌표 px)
-const UNITS = 46;            // 캔버스 반폭에 들어가는 3D 길이 (차 길이 30)
+const UNITS = 69;            // 캔버스 반폭에 들어가는 3D 길이 (차 길이 30) · 클수록 차가 작게 보임 (46 → 69: 2/3 크기)
 const ELEV = 52 * Math.PI / 180; // 내려다보는 각도
 
 const canvas = document.createElement("canvas");
@@ -63,10 +63,7 @@ function buildCar() {
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 3), hl); h.position.set(15.05, 6.4, z); body.add(h);
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 2.6), tl); t.position.set(-15.05, 6.6, z); body.add(t);
   }
-  for (const side of [1, -1]) {
-    const lg = new THREE.Mesh(new THREE.PlaneGeometry(9, 9 * 66 / 174), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true }));
-    lg.position.set(1.5, 6.6, side * 6.8); if (side < 0) lg.rotation.y = Math.PI; body.add(lg);
-  }
+  // 옆면 로고 없음 (지붕 로고만)
   const rl = new THREE.Mesh(new THREE.PlaneGeometry(11, 11 * 66 / 174), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true }));
   rl.rotation.x = -Math.PI / 2; rl.position.set(-2.6, 14.55, 0); body.add(rl); body.userData.roofLogo = rl;
   const tire = new THREE.MeshStandardMaterial({ color: "#16181e", roughness: 0.9 });
@@ -100,7 +97,7 @@ window.Car3D = {
     car.userData.body.rotation.x = 0;   // 차체 기울임 없음 → 옆면 로고가 흔들리지 않게
     car.userData.wheels.forEach((w) => (w.rotation.z = spin));
     // 지붕 로고는 늘 바로 읽히게 (차가 돌아도 글자는 화면 기준 가로)
-    // 지붕·옆면 로고는 차에 붙어 있는 그대로 (따로 돌지 않음)
+    // 지붕 로고는 차에 붙어 있는 그대로 (따로 돌지 않음)
     canvas.style.left = (p.x - SIZE / 2) + "px";
     canvas.style.top = (p.y - 64 - SIZE / 2 - 6) + "px";
     renderer.render(scene, cam);
