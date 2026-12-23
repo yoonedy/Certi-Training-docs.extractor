@@ -813,7 +813,7 @@
       months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월${k === 0 ? `<em>오늘 ${t.getDate()}일</em>` : ""}</div>`).join("") +
       '</div><div class="h-end">종료</div>';
     $("board-load").innerHTML =
-      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <span class="pill high">주의</span> ${CFG.load_extreme ?? 3}건↑ <span class="pill extreme">과부하</span></small></div>` +
+      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <span class="pill high">주의</span> ${CFG.load_extreme ?? 3}건↑ <span class="pill extreme">부하</span></small></div>` +
       board.load.map((L) => `<div class="b-cell n${Math.min(L.people.length, 4)}${L.people.length > 2 ? " grid" : ""}">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
       '<div class="b-cell"></div>';
     const fixed = parseInt(params.get("board"), 10); // ?board=2 : 현황판 2장 고정 (점검용)
@@ -896,7 +896,7 @@
         <div class="ov-list">${byList.map((o) => `
           <div class="ov-item ${o.level}">
             <div class="ov-who"><b>${o.names.map(esc).join(" · ")}</b><span>${o.from === o.to ? o.from : o.from + "~" + o.to}월 현장 ${o.projects.length}건</span>
-              <em>${o.level === "extreme" ? "과부하" : "주의"}</em></div>
+              <em>${o.level === "extreme" ? "부하" : "주의"}</em></div>
             <ul>${o.projects.map((p) => { const sp = siteOf(p);
               return `<li class="${p === r ? "me" : ""}"><b>${esc(displayName(p))}</b><span>${sp ? `${yymmdd(sp.s)} ~ ${yymmdd(sp.e)}` : ""}${p === r ? " · 이 프로젝트" : ""}</span></li>`; }).join("")}</ul>
           </div>`).join("")}</div>
@@ -914,7 +914,7 @@
     let text = ph.truck ? (px >= 100 ? "FAT · 납품 🚚" : "FAT·납품 🚚") : ph.key === "del" ? (px > 70 ? "납품 🚚" : px > 30 ? "🚚" : "")
       : px > (ph.key === "site" ? 78 : 105) ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
     const until = px > 240 ? `<small>~${yymmdd(ph.e)}</small>` : "";
-    const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${ph.load === "extreme" ? "과부하" : "주의"}">!</b>` : "";
+    const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${ph.load === "extreme" ? "부하" : "주의"}">!</b>` : "";
     // 오늘 이전에 지난 부분은 옅게 (지금 어디쯤인지 한눈에)
     const past = Math.max(0, Math.min(1, ((board ? board.today : 0) - ph.from) / Math.max(0.01, ph.dto - ph.from)));
     const pastCss = past > 0 ? `--past:${(past * 100).toFixed(1)}%;` : "";
