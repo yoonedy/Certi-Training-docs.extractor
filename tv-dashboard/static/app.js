@@ -813,7 +813,7 @@
       months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월${k === 0 ? `<em>오늘 ${t.getDate()}일</em>` : ""}</div>`).join("") +
       '</div><div class="h-end">종료</div>';
     $("board-load").innerHTML =
-      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <span class="pill high">주의</span> ${CFG.load_extreme ?? 3}건↑ <span class="pill extreme">부하</span></small></div>` +
+      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <b class="k-ld high">!</b>주의 · ${CFG.load_extreme ?? 3}건↑ <b class="k-ld extreme">!</b>부하</small></div>` +
       board.load.map((L) => `<div class="b-cell n${Math.min(L.people.length, 4)}${L.people.length > 2 ? " grid" : ""}">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
       '<div class="b-cell"></div>';
     const fixed = parseInt(params.get("board"), 10); // ?board=2 : 현황판 2장 고정 (점검용)
@@ -888,7 +888,8 @@
     }
     const siteOf = (p) => p.phases.find((x) => x.key === "site" || (p.st.annual && x.key === "abb"));
     const el = $("detail");
-    el.innerHTML = `<div class="dp-card ov-card" style="--cat:#e07b12;--cat-soft:#fef1e2">
+    const red = byList.some((o) => o.level === "extreme"); // 부하가 있으면 팝업 윗줄·꼬리표도 빨강
+    el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e07b12;--cat-soft:#fef1e2"}">
         <button class="dp-close" aria-label="닫기">✕</button>
         <div class="dp-top"><span class="dp-badge">인력 겹침</span><span class="dp-no">KR-${esc(r.no)}</span></div>
         <h2>${esc(displayName(r))}</h2>

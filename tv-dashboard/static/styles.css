@@ -521,3 +521,10 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 /* 이름표: 글자가 위로 붙지 않게 위아래 가운데 (나눔스퀘어는 글자가 살짝 위로 뜸 → 높이를 정하고 가운데로) */
 .b-load .pill { display: inline-flex; align-items: center; justify-content: center; height: 19px; line-height: 1; padding: 1px 5px 0; box-sizing: border-box; }
 .b-load .b-cell { gap: 3px 2px; }
+/* ── 수정 4: 부하 정도는 막대의 "!" 색으로만 (주의 = 주황 !, 부하 = 빨간 !) · 인력 부하 줄의 이름은 기본 회색 이름표 + 검정 글씨 */
+.bar .ld.extreme { background: #a8191b; }
+.ov-item.extreme { border-left-color: #a8191b; }
+.ov-item.extreme .ov-who em { background: #a8191b; color: #fff; }
+.b-load .b-cell .pill.high, .b-load .b-cell .pill.extreme { background: #f1f3f7; color: #1d2230; border: 1px solid #d8dde6; font-weight: 700; }
+.b-load .l-name .k-ld { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 900; margin: 0 2px 0 3px; }
+.b-load .l-name .k-ld.high { background: var(--orange); } .b-load .l-name .k-ld.extreme { background: #a8191b; }
