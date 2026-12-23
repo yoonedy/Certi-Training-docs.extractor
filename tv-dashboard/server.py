@@ -435,14 +435,29 @@ def menu_folders(path_str):
     return p.parent, sorted(d for d in p.parent.glob(p.name) if d.is_dir())
 
 
-def latest_image(folder, accept=None, tries=15, roots=None):
+def menu_ready_at(mtime, rule):
+    """식단표 그림을 화면에 쓰기 시작할 시각. 다음 주 식단표가 미리 와도(기본: 수요일 0시 ~ 금요일 18시 사이에 온 것)
+    그 주 금요일 18시까지는 이번 주 식단표를 계속 보여줌. 그 밖의 시간(금 18시 ~ 화요일)에 온 것은 바로 씀"""
+    sw, hour, early = int(rule.get("switch_weekday", 4)), int(rule.get("switch_hour", 18)), int(rule.get("early_from_weekday", 2))
+    t = dt.datetime.fromtimestamp(mtime)
+    switch = (t + dt.timedelta(days=sw - t.weekday())).replace(hour=hour, minute=0, second=0, microsecond=0)
+    if early <= t.weekday() <= sw and t < switch:
+        return switch.timestamp()
+    return mtime
+
+
+def latest_image(folder, accept=None, tries=15, roots=None, ready=None):
     """하위 폴더까지 뒤져서 가장 최근 그림 (rel은 folder 기준). accept(path)가 있으면 그걸 통과한 것 중 가장 최근 것
-    (SharePoint 페이지 그림 폴더처럼 주차별 폴더에 식단표와 다른 그림이 섞여 있을 때)"""
+    (SharePoint 페이지 그림 폴더처럼 주차별 폴더에 식단표와 다른 그림이 섞여 있을 때).
+    ready(mtime)가 있으면 그 시각이 아직 안 된 그림(미리 온 다음 주 식단표)은 빼고 고름 (남는 게 없으면 전부에서)"""
     roots = [r for r in (roots or [folder]) if r.exists()]
     if not roots:
         return None
     files = sorted((f for r in roots for f in r.rglob("*") if f.is_file() and f.suffix.lower() in IMAGE_EXT),
                    key=lambda p: p.stat().st_mtime, reverse=True)
+    if ready:
+        now = time.time()
+        files = [f for f in files if ready(f.stat().st_mtime) <= now] or files
     if not files:
         return None
     pick = files[0]
@@ -530,7 +545,9 @@ def folder_summary(folder):
 
 def get_menu(cfg):
     base, folders = menu_folders(cfg["menu_weekly_dir"])
-    weekly = latest_image(base, accept=looks_like_menu, roots=folders)
+    rule = cfg.get("menu_switch") or {}
+    weekly = latest_image(base, accept=looks_like_menu, roots=folders,
+                          ready=None if rule.get("enabled") is False else (lambda m: menu_ready_at(m, rule)))
     if weekly:
         weekly["url"] = "/files/menu-weekly/" + urllib.parse.quote(weekly["rel"])
         weekly["crop"] = table_crop(base / weekly["rel"])

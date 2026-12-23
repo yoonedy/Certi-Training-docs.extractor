@@ -28,6 +28,10 @@
   },
   "menu_weekly_dir": "{source}/식단표",
   "menu_comment": "식단표 폴더에 이번 주 식단표 사진(png·jpg)을 넣으면 가장 최근 것을 보여줌",
+  "menu_switch": {
+    "comment": "다음 주 식단표가 미리 와도 금요일 18시부터 바꿔 보여줌. 수요일(2)~금요일(4) 18시 전에 온 그림은 그 주 금요일 18시부터, 그 밖에 온 것은 바로. 요일: 월0 화1 수2 목3 금4",
+    "enabled": true, "switch_weekday": 4, "switch_hour": 18, "early_from_weekday": 2
+  },
 
   "rotation_seconds": [60, 40, 40],
   "board_scroll": true,
