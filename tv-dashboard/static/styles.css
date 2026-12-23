@@ -533,3 +533,7 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .ov-who em { background: #fde3cf; color: #b9500a; }
 .ov-item li.me { background: #fdeee2; }
 .ov-card::before { opacity: 1; }
+
+/* 지도 부하 경고 박스: 누르면 팝업 */
+.card.warn { cursor: pointer; }
+.ov-go { cursor: pointer; }

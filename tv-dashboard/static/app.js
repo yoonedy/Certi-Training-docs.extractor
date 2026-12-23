@@ -553,6 +553,7 @@
     const fixed = { left: [], right: [] };
     if (model.overloaded.length) {
       const el = placeEl(warnHTML(model.overloaded, t.getMonth() + 1), COL.right);
+      el.style.pointerEvents = "auto"; el.onclick = () => openLoad(model.overloaded, t.getMonth() + 1);   // 누르면 누가 어느 현장에 겹치는지
       fixed.right.push({ el, h: el.offsetHeight });
     }
 
@@ -720,6 +721,35 @@
     $("detail").classList.add("open");
     $("detail").onclick = (e) => { if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail(); };
     clearTimeout(detailTimer); detailTimer = setTimeout(closeDetail, 30000);
+  }
+  // 지도 화면 부하 경고 박스를 누르면: 사람마다 이번 달 현장작업이 겹치는 프로젝트 목록 (줄을 누르면 그 프로젝트 상세)
+  function openLoad(over, month) {
+    const el = $("detail"), red = over.some((o) => o.level === "EXTREME");
+    const SITE = DETAIL_PH.find((p) => p.key === "site");
+    const when = (g) => { const r = g.rows.find((x) => x[SITE.s]) || g.rows[0], a = pd(r[SITE.s]), b = pd(r[SITE.e]) || a;
+      return a ? `${md(a)} ~ ${md(b)}` : g.st.annual ? "연간 계약" : ""; };
+    const list = [];
+    el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e2620a;--cat-soft:#fde3cf"}">
+        <button class="dp-close" aria-label="닫기">✕</button>
+        <div class="dp-top"><span class="dp-badge">${red ? "부하" : "주의"}</span><span class="dp-no">${month}월 현장</span></div>
+        <h2>${month}월 현장 부하 경고</h2>
+        <div class="dp-full">같은 기간에 현장작업이 여러 건 겹치는 엔지니어예요</div>
+        <div class="ov-list">${over.map((o) => `
+          <div class="ov-item ${o.level === "EXTREME" ? "extreme" : "high"}">
+            <div class="ov-who"><b>${esc(o.name)}</b><span>현장 ${o.count}건</span><em>${o.level === "EXTREME" ? "부하" : "주의"}</em></div>
+            <ul>${o.groups.map((g) => { list.push(g);
+              return `<li class="ov-go" data-k="${list.length - 1}"><b>${esc(g.title)}</b><span>${esc(g.site ? g.site.name : "위치 미지정")} · ${when(g)}</span></li>`; }).join("")}</ul>
+          </div>`).join("")}</div>
+        <div class="dp-foot">프로젝트를 누르면 자세히 · 바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
+      </div>`;
+    el.classList.add("open");
+    el.onclick = (e) => {
+      const go = e.target.closest(".ov-go");
+      if (go) return openDetail(list[+go.dataset.k]);
+      if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail();
+    };
+    clearTimeout(detailTimer);
+    detailTimer = setTimeout(closeDetail, 30000);
   }
   function closeDetail() { $("detail").classList.remove("open"); clearTimeout(detailTimer); }
 

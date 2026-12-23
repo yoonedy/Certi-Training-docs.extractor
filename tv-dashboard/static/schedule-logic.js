@@ -179,6 +179,7 @@
       .map(([name, gs]) => ({
         name, count: gs.length, level: gs.length >= extreme ? "EXTREME" : "HIGH",
         sites: [...new Set(gs.map((g) => (g.site ? g.site.name : "미지정")))],
+        groups: gs,
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
     const overName = new Set(overloaded.map((o) => o.name));
