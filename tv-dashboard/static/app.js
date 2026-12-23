@@ -59,11 +59,13 @@
     { id: "page-map", title: "KR AUEN PROJECT OVERVIEW" },
     { id: "page-board", title: "KR AUEN PROJECT SCHEDULE" },
     { id: "page-info", title: "KR AUEN NEWS & LIFE" },
+    { id: "page-welcome", title: "KR AUEN WELCOME BOARD", disabled: true }, // 입력 화면에서 켠 기간에만
   ];
   let pageIdx = 0, pageTimer = null;
 
   function showPage(i) {
-    const enabled = PAGES.filter((p) => !p.disabled);
+    const wel = PAGES.find((p) => p.id === "page-welcome");
+    const enabled = wel.only && !wel.disabled ? [wel] : PAGES.filter((p) => !p.disabled); // '이것만 띄우기'면 웰컴 보드만
     pageIdx = (i + enabled.length) % enabled.length;
     const page = enabled[pageIdx];
     for (const p of PAGES) $(p.id).classList.toggle("active", p === page);
@@ -496,10 +498,13 @@
       <div class="c-head"><h4>${esc(site.name)} 현장</h4><span class="count">${site.groups.length}건</span></div>
       <div class="c-sub">${esc(sub) || "&nbsp;"}</div>
       <ul>${shown.map((g) => `<li>
-        <div class="l1"><span class="nm"><i class="c-${g.st.category}"></i>${esc(g.title)}</span>${g.highLoad ? '<span class="hl">HIGH LOAD</span>' : ""}</div>
+        <div class="l1"><span class="nm"><i class="c-${g.st.category}"></i>${esc(g.title)}</span>${g.loadLevel ? `<span class="hl ${g.loadLevel}">${LOAD_TXT[g.loadLevel]}</span>` : ""}</div>
         <div class="l2"><span>${peopleHTML(g).replace(/<\/?b>/g, "")}</span><span class="st ${g.st.category}">${esc(g.st.badge)}</span></div>
       </li>`).join("")}</ul>${rest > 0 ? `<div class="more">외 ${rest}건</div>` : ""}</div>`;
   }
+
+  // 인력 부하 단계 이름 (예전 현황판과 같은 영어 표기)
+  const LOAD_TXT = { HIGH: "High", EXTREME: "Extremely High", high: "High", extreme: "Extremely High" };
 
   function warnHTML(over, month) {
     const sites = [...new Set(over.flatMap((o) => o.sites))];
@@ -507,7 +512,7 @@
     const byLevel = ["EXTREME", "HIGH"].map((lv) => [lv, over.filter((o) => o.level === lv)]).filter(([, a]) => a.length);
     return `<div class="card warn">
       <div class="head">${month}월 현장 부하 경고</div>
-      ${byLevel.map(([lv, a], i) => `<div class="row"><span class="level ${lv}">${lv}</span><span class="who">${a.map((o) => esc(o.name)).join(" · ")}</span>${i === 0 ? `<span class="where">${esc(where)}</span>` : ""}</div>`).join("")}
+      ${byLevel.map(([lv, a], i) => `<div class="row"><span class="level ${lv}">${LOAD_TXT[lv]}</span><span class="who">${a.map((o) => esc(o.name)).join(" · ")}</span>${i === 0 ? `<span class="where">${esc(where)}</span>` : ""}</div>`).join("")}
     </div>`;
   }
 
@@ -722,34 +727,64 @@
     $("detail").onclick = (e) => { if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail(); };
     clearTimeout(detailTimer); detailTimer = setTimeout(closeDetail, 30000);
   }
-  // 지도 화면 부하 경고 박스를 누르면: 사람마다 이번 달 현장작업이 겹치는 프로젝트 목록 (줄을 누르면 그 프로젝트 상세)
-  function openLoad(over, month) {
-    const el = $("detail"), red = over.some((o) => o.level === "EXTREME");
-    const SITE = DETAIL_PH.find((p) => p.key === "site");
-    const when = (g) => { const r = g.rows.find((x) => x[SITE.s]) || g.rows[0], a = pd(r[SITE.s]), b = pd(r[SITE.e]) || a;
-      return a ? `${md(a)} ~ ${md(b)}` : g.st.annual ? "연간 계약" : ""; };
-    const list = [];
-    el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e2620a;--cat-soft:#fde3cf"}">
-        <button class="dp-close" aria-label="닫기">✕</button>
-        <div class="dp-top"><span class="dp-badge">${red ? "부하" : "주의"}</span><span class="dp-no">${month}월 현장</span></div>
-        <h2>${month}월 현장 부하 경고</h2>
-        <div class="dp-full">같은 기간에 현장작업이 여러 건 겹치는 엔지니어예요</div>
-        <div class="ov-list">${over.map((o) => `
-          <div class="ov-item ${o.level === "EXTREME" ? "extreme" : "high"}">
-            <div class="ov-who"><b>${esc(o.name)}</b><span>현장 ${o.count}건</span><em>${o.level === "EXTREME" ? "부하" : "주의"}</em></div>
-            <ul>${o.groups.map((g) => { list.push(g);
-              return `<li class="ov-go" data-k="${list.length - 1}"><b>${esc(g.title)}</b><span>${esc(g.site ? g.site.name : "위치 미지정")} · ${when(g)}</span></li>`; }).join("")}</ul>
-          </div>`).join("")}</div>
-        <div class="dp-foot">프로젝트를 누르면 자세히 · 바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
-      </div>`;
+  // 엑셀 한 줄(2페이지 줄) → 지도에서 쓰는 프로젝트 묶음 (상세 화면용)
+  function groupOf(r) {
+    const gs = (lastModel && lastModel.groups) || [];
+    return gs.find((g) => g.rows.some((x) => x.no === r.no && x.row === r.row)) || gs.find((g) => g.no === r.no);
+  }
+  const siteSpan = (r) => {
+    const sp = (r.phases || []).find((x) => x.key === "site") || (r.st.annual && (r.phases || []).find((x) => x.key === "abb"));
+    return sp ? `${md(sp.s)} ~ ${md(sp.e)}` : "";
+  };
+  function popup(html, onPick, list) {
+    const el = $("detail");
+    el.innerHTML = html;
     el.classList.add("open");
     el.onclick = (e) => {
       const go = e.target.closest(".ov-go");
-      if (go) return openDetail(list[+go.dataset.k]);
+      if (go) return onPick(list[+go.dataset.k]);
       if (e.target.id === "detail" || e.target.closest(".dp-close")) closeDetail();
     };
     clearTimeout(detailTimer);
     detailTimer = setTimeout(closeDetail, 30000);
+  }
+  const RED = "--cat:#a8191b;--cat-soft:#fbe9e9", ORANGE = "--cat:#e2620a;--cat-soft:#fde3cf";
+
+  // 지도 화면 부하 경고 박스를 누르면: 사람마다 이번 달 현장작업이 겹치는 프로젝트 목록 (줄을 누르면 그 프로젝트 상세)
+  function openLoad(over, month) {
+    const red = over.some((o) => o.level === "EXTREME"), list = [];
+    popup(`<div class="dp-card ov-card" style="${red ? RED : ORANGE}">
+        <button class="dp-close" aria-label="닫기">✕</button>
+        <div class="dp-top"><span class="dp-badge">${red ? "Extremely High" : "High"}</span><span class="dp-no">${month}월 현장</span></div>
+        <h2>${month}월 현장 부하 경고</h2>
+        <div class="dp-full">${month}월에 현장작업이 여러 건 겹치는 엔지니어예요 (호기마다 1건)</div>
+        <div class="ov-list">${over.map((o) => `
+          <div class="ov-item ${o.level === "EXTREME" ? "extreme" : "high"}">
+            <div class="ov-who"><b>${esc(o.name)}</b><span>현장 ${o.count}건</span><em>${LOAD_TXT[o.level]}</em></div>
+            <ul>${o.items.map((x) => { list.push(x.group);
+              return `<li class="ov-go" data-k="${list.length - 1}"><b>${esc(displayName(x.row))}</b><span>${esc(x.site ? x.site.name : "위치 미지정")} · ${siteSpan(x.row) || (x.row.st.annual ? "연간 계약" : "")}</span></li>`; }).join("")}</ul>
+          </div>`).join("")}</div>
+        <div class="dp-foot">프로젝트를 누르면 자세히 · 바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
+      </div>`, openDetail, list);
+  }
+
+  // 2페이지 위쪽 이름을 누르면: 그 사람이 맡은 프로젝트 전부 (그 달에 겹치는 것은 강조)
+  function openPerson(name, L) {
+    const all = (board ? board.rows.concat(board.annual || []) : []).filter((r) => r.pm === name || r.eng.includes(name));
+    const who = L && L.people.find((p) => p.name === name);
+    const hot = new Set(who ? who.projects : []);
+    const mon = L ? L.ms.getMonth() + 1 : "";
+    all.sort((a, b) => (hot.has(b) - hot.has(a)) || (a.st.end - b.st.end));
+    const list = all.map(groupOf);
+    popup(`<div class="dp-card ov-card" style="${who && who.level === "extreme" ? RED : ORANGE}">
+        <button class="dp-close" aria-label="닫기">✕</button>
+        <div class="dp-top">${who ? `<span class="dp-badge">${LOAD_TXT[who.level]}</span>` : ""}<span class="dp-no">${mon}월 현장 ${who ? who.count : 0}건</span></div>
+        <h2>${esc(name)}</h2>
+        <div class="dp-full">맡고 있는 프로젝트 ${all.length}건${who ? ` · 표시된 줄은 ${mon}월에 현장작업이 겹치는 프로젝트` : ""}</div>
+        <div class="ov-list"><div class="ov-item ${who ? who.level : "high"}"><ul>${all.map((r, k) => `
+          <li class="ov-go${hot.has(r) ? " me" : ""}" data-k="${k}"><b>${esc(displayName(r))}</b><span>${r.pm === name ? "PM" : "ENG"} · ${esc(r.st.badge)}</span></li>`).join("")}</ul></div></div>
+        <div class="dp-foot">프로젝트를 누르면 자세히 · 바깥을 누르거나 30초 동안 만지지 않으면 닫혀요</div>
+      </div>`, openDetail, list);
   }
   function closeDetail() { $("detail").classList.remove("open"); clearTimeout(detailTimer); }
 
@@ -841,9 +876,13 @@
       months.map((m, k) => `<div class="h-month${k === 0 ? " now" : ""}">${k === 0 || m.m === 1 ? `<small>${m.y}</small>` : ""}${m.m}월${k === 0 ? `<em>오늘 ${t.getDate()}일</em>` : ""}</div>`).join("") +
       '</div><div class="h-end">종료</div>';
     $("board-load").innerHTML =
-      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <b class="k-ld high">!</b>주의 · ${CFG.load_extreme ?? 3}건↑ <b class="k-ld extreme">!</b>부하</small></div>` +
-      board.load.map((L) => `<div class="b-cell n${Math.min(L.people.length, 4)}${L.people.length > 2 ? " grid" : ""}">${L.people.map((p) => `<span class="pill ${p.level}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
+      `<div class="l-name">인력 부하 <small>같은 달 현장 ${CFG.load_high ?? 2}건↑ <b class="k-ld high">!</b>High · ${CFG.load_extreme ?? 3}건↑ <b class="k-ld extreme">!</b>Extremely High</small></div>` +
+      board.load.map((L, k) => `<div class="b-cell n${Math.min(L.people.length, 4)}${L.people.length > 2 ? " grid" : ""}">${L.people.map((p, j) => `<span class="pill ${p.level}" data-m="${k}" data-p="${j}">${esc(p.name)}</span>`).join("")}</div>`).join("") +
       '<div class="b-cell"></div>';
+    // 위쪽 이름을 누르면 그 사람이 맡은 프로젝트
+    $("board-load").querySelectorAll(".pill[data-m]").forEach((el) => {
+      el.onclick = (e) => { e.stopPropagation(); openPerson(el.textContent, board.load[+el.dataset.m]); };
+    });
     const fixed = parseInt(params.get("board"), 10); // ?board=2 : 현황판 2장 고정 (점검용)
     boardPage = Math.min(fixed ? fixed - 1 : boardPage, boardPages() - 1);
     renderBoardPage();
@@ -919,13 +958,13 @@
     const red = byList.some((o) => o.level === "extreme"); // 부하가 있으면 팝업 윗줄·꼬리표도 빨강
     el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e2620a;--cat-soft:#fde3cf"}">
         <button class="dp-close" aria-label="닫기">✕</button>
-        <div class="dp-top"><span class="dp-badge">${red ? "부하" : "주의"}</span><span class="dp-no">KR-${esc(r.no)}</span></div>
+        <div class="dp-top"><span class="dp-badge">${red ? "Extremely High" : "High"}</span><span class="dp-no">KR-${esc(r.no)}</span></div>
         <h2>${esc(displayName(r))}</h2>
         <div class="dp-full">현장작업 ${ymd(ph.s)} ~ ${ymd(ph.e)} 동안 담당 엔지니어가 다른 현장과 겹쳐요</div>
         <div class="ov-list">${byList.map((o) => `
           <div class="ov-item ${o.level}">
             <div class="ov-who"><b>${o.names.map(esc).join(" · ")}</b><span>${o.from === o.to ? o.from : o.from + "~" + o.to}월 현장 ${o.projects.length}건</span>
-              <em>${o.level === "extreme" ? "부하" : "주의"}</em></div>
+              <em>${LOAD_TXT[o.level]}</em></div>
             <ul>${o.projects.map((p) => { const sp = siteOf(p);
               return `<li class="${p === r ? "me" : ""}"><b>${esc(displayName(p))}</b><span>${sp ? `${yymmdd(sp.s)} ~ ${yymmdd(sp.e)}` : ""}${p === r ? " · 이 프로젝트" : ""}</span></li>`; }).join("")}</ul>
           </div>`).join("")}</div>
@@ -943,7 +982,7 @@
     let text = ph.truck ? (px >= 100 ? "FAT · 납품 🚚" : "FAT·납품 🚚") : ph.key === "del" ? (px > 70 ? "납품 🚚" : px > 30 ? "🚚" : "")
       : px > (ph.key === "site" ? 78 : 105) ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
     const until = px > 240 ? `<small>~${yymmdd(ph.e)}</small>` : "";
-    const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${ph.load === "extreme" ? "부하" : "주의"}">!</b>` : "";
+    const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${LOAD_TXT[ph.load]}">!</b>` : "";
     // 오늘 이전에 지난 부분은 옅게 (지금 어디쯤인지 한눈에)
     const past = Math.max(0, Math.min(1, ((board ? board.today : 0) - ph.from) / Math.max(0.01, ph.dto - ph.from)));
     const pastCss = past > 0 ? `--past:${(past * 100).toFixed(1)}%;` : "";
@@ -971,7 +1010,7 @@
     const list = (board && board.annual) || [];
     if (!list.length) return "";
     return `<div class="b-annual"><div class="a-head"><div class="st annual"><b>연간</b><small>계약 ${list.length}건</small></div></div>
-      <div class="a-list">${list.map((r) => `<div class="a-item"><b>${esc(displayName(r))}</b>
+      <div class="a-list">${list.map((r, k) => `<div class="a-item" data-ai="${k}"><b>${esc(displayName(r))}</b>
         <span>PM ${esc(r.pm)}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""} · ~${yymmdd(r.st.end)}</span></div>`).join("")}</div></div>`;
   }
 
@@ -1020,6 +1059,11 @@
     $("board-rows").querySelectorAll(".ld[data-ov]").forEach((b) => {
       const k = +b.dataset.ov;
       b.onclick = (e) => { e.stopPropagation(); openOverlap(ovRow[k], ovList[k]); };
+    });
+    // 맨 아래 연간계약도 누르면 상세
+    $("board-rows").querySelectorAll(".a-item[data-ai]").forEach((el) => {
+      const r = board.annual[+el.dataset.ai];
+      el.onclick = () => openDetail(groupOf(r));
     });
     const n = boardScroll() ? 1 : boardPages();
     $("board-pager").innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => `<i class="${k === boardPage ? "on" : ""}">${k + 1}</i>`).join("") : "";
@@ -1364,6 +1408,37 @@
     if ($("td-md")) renderToday();
   }
 
+  // ───────────────────────── 4. 웰컴 보드
+  let WEL = null;
+  const WB_KIND = { welcome: ["★", "Welcome"], event: ["◆", "Event"], notice: ["!", "Notice"] };
+  function welcomeOn() {
+    if (!WEL || !WEL.title) return false;
+    if (params.get("welcome") === "preview") return true; // 입력 화면의 '미리 보기'
+    if (!WEL.enabled) return false;
+    const t = ymdKey(today());
+    return (!WEL.from || WEL.from <= t) && (!WEL.to || t <= WEL.to);
+  }
+  const ymdKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  async function loadWelcome() {
+    try { WEL = await getJSON("/api/welcome"); } catch (e) { return; }
+    const pg = PAGES.find((p) => p.id === "page-welcome");
+    const on = welcomeOn(), only = on && !!WEL.only && params.get("welcome") !== "preview";
+    const changed = pg.disabled === on || pg.only !== only;
+    pg.disabled = !on; pg.only = only;
+    const el = $("page-welcome"), kind = WB_KIND[WEL.kind] ? WEL.kind : "welcome";
+    el.className = "page " + kind + (el.classList.contains("active") ? " active" : "");
+    el.innerHTML = on ? `<div class="wb"><div class="wb-text">
+        <div class="wb-kind"><i>${WB_KIND[kind][0]}</i>${WB_KIND[kind][1]}</div>
+        <h2 class="wb-title${WEL.title.length > 24 ? " long" : ""}">${esc(WEL.title)}</h2>
+        ${WEL.sub ? `<p class="wb-sub">${esc(WEL.sub)}</p>` : ""}
+        <div class="wb-bar"></div></div>
+        ${WEL.image ? `<div class="wb-img"><img src="${esc(WEL.image)}" alt=""></div>` : ""}
+        <div class="wb-logo">ABB KOREA · AUEN</div></div>` : "";
+    // 켜지거나 꺼지면 페이지 순서를 다시 (이것만 띄우기면 바로 웰컴 보드로)
+    if (changed && started && !params.has("page")) showPage(only ? 0 : pageIdx);
+  }
+  let started = false;
+
   // ───────────────────────── 시작
 
   async function init() {
@@ -1383,7 +1458,7 @@
     setInterval(tickClock, 10000);
 
     const refresh = () => {
-      loadSchedule(); loadMemo(); loadMenu(); loadToday();
+      loadSchedule(); loadMemo(); loadMenu(); loadToday(); loadWelcome();
       if (OFFLINE) return;
       loadWeather(); loadStocks(); loadNews("abb", "abb-news", 8); loadEconomy();
     };
@@ -1402,6 +1477,7 @@
           if (v.memo !== ver.memo) loadTeamMemo();
           if (v.notices !== ver.notices) loadNotices();
           if (v.menu !== ver.menu) loadMenu();
+          if (v.welcome !== ver.welcome) loadWelcome();
         }
         ver = v;
       } catch (e) { /* 다음 번에 */ }
@@ -1416,7 +1492,9 @@
     // 매일 새벽 4시 전체 새로고침 (코드·설정 변경 반영, 메모리 정리)
     setInterval(() => { if (new Date().getHours() === 4 && performance.now() > 3600000) location.reload(); }, 600000);
 
+    await loadWelcome();
     const fixedPage = parseInt(params.get("page"), 10);
+    started = true;
     showPage(fixedPage ? fixedPage - 1 : 0);
   }
 

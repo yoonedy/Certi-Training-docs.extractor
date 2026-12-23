@@ -162,29 +162,26 @@
       g.onSite = g.rows.some((r) => r.st.onSite);
     }
 
-    // 2) 엔지니어 현장 부하: 현장작업 중 + 진행 중인 연간계약 수 (PM 제외)
-    const load = new Map();
+    // 2) 엔지니어 현장 부하 = 2페이지 현황판의 '이번 달' 칸과 같은 기준
+    //    (그 달에 현장작업·연간계약이 걸친 엑셀 줄 수, 호기(2CC·3CC…)도 한 줄씩 셈, PM 제외)
+    const month = buildBoard(projects, cfg, today, 1).load[0];
+    const overloaded = month.people.map((w) => {
+      const items = w.projects.map((r) => {
+        const site = findSite(r, sites);
+        return { row: r, group: groups.get((r.no || r.name) + "|" + (site ? site.name : "")), site };
+      });
+      return {
+        name: w.name, count: w.count, level: w.level === "extreme" ? "EXTREME" : "HIGH",
+        sites: [...new Set(items.map((x) => (x.site ? x.site.name : "미지정")))],
+        items,
+      };
+    });
+    const overLevel = new Map(overloaded.map((o) => [o.name, o.level]));
     for (const g of groups.values()) {
-      if (!g.onSite) continue;
-      const engs = g.eng.length ? g.eng : [g.pm];
-      for (const name of engs) {
-        if (!name) continue;
-        if (!load.has(name)) load.set(name, []);
-        load.get(name).push(g);
-      }
-    }
-    const high = cfg.load_high ?? 2, extreme = cfg.load_extreme ?? 3;
-    const overloaded = [...load.entries()]
-      .filter(([, gs]) => gs.length >= high)
-      .map(([name, gs]) => ({
-        name, count: gs.length, level: gs.length >= extreme ? "EXTREME" : "HIGH",
-        sites: [...new Set(gs.map((g) => (g.site ? g.site.name : "미지정")))],
-        groups: gs,
-      }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
-    const overName = new Set(overloaded.map((o) => o.name));
-    for (const g of groups.values()) {
-      g.highLoad = g.st.phase === "site" && g.eng.some((n) => overName.has(n));
+      // 현장작업 중인 프로젝트에 부하 걸린 엔지니어가 있으면 카드에 High / Extremely High 꼬리표
+      const lv = g.st.phase === "site" ? g.eng.map((n) => overLevel.get(n)).filter(Boolean) : [];
+      g.loadLevel = lv.includes("EXTREME") ? "EXTREME" : lv.length ? "HIGH" : null;
+      g.highLoad = !!g.loadLevel;
     }
 
     // 3) 현장별 묶음

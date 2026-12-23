@@ -15,6 +15,7 @@
 인터넷이 없는 TV PC에서는 config.json 의 "internet": false 로 두면 날씨·뉴스·주가를 숨긴다.
 """
 import calendar
+import base64
 import datetime as dt
 import hmac
 import io
@@ -76,6 +77,26 @@ SCHEDULE_KEYS = ["no", "name", "title", "site", "abbStart", "abbEnd", "fatStart"
                  "siteStart", "siteEnd", "end"]
 SECRET_PATH = ROOT / "secret.json"           # 지메일 앱 비밀번호 · 입력 화면 비밀번호 (이 PC에만, 저장소에는 안 올림)
 MAIL_STORE = ROOT / "data" / "mail_notices.json"
+WELCOME_PATH = ROOT / "data" / "welcome.json"     # 웰컴 보드 (입력 화면에서 저장)
+WELCOME_KINDS = ("welcome", "event", "notice")
+
+
+def welcome_image():
+    """웰컴 보드 사진 (data/welcome_image.*) · 없으면 None"""
+    for f in sorted((ROOT / "data").glob("welcome_image.*")):
+        if f.suffix.lower() in IMAGE_EXT:
+            return f
+    return None
+
+
+def load_welcome():
+    try:
+        d = json.loads(WELCOME_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    img = welcome_image()
+    d["image"] = f"/files/welcome?v={int(img.stat().st_mtime)}" if img else ""
+    return d
 
 
 def load_secret():
@@ -997,8 +1018,14 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/api/teammemo":
             f = team_memo_path()
             return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+        if p == "/api/welcome":
+            return self.send_json(load_welcome())
+        if p == "/files/welcome":
+            img = welcome_image()
+            return self.send_file(img) if img else self.send_error(404)
         if p == "/api/version":  # TV 화면이 1분마다 물어봄 → 바뀐 것만 다시 읽음
-            return self.send_json({"schedule": max(stamp(schedule_json()), stamp(schedule_excel(cfg))),
+            return self.send_json({"welcome": stamp(WELCOME_PATH) + (stamp(welcome_image()) if welcome_image() else 0),
+                                   "schedule": max(stamp(schedule_json()), stamp(schedule_excel(cfg))),
                                    "memo": stamp(team_memo_path()),
                                    "notices": stamp(MAIL_STORE) + stamp(newest_match((cfg.get("notices_excel") or {}).get("path", "{source}/사내소식*.xls*"))),
                                    "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
@@ -1106,6 +1133,24 @@ def _edit_api(self, method, name, cfg):
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(str(self.read_body().get("text") or "").strip(), encoding="utf-8")
         return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+    if name == "welcome":
+        if method == "POST":
+            body = self.read_body()
+            d = {"enabled": bool(body.get("enabled")), "only": bool(body.get("only")),
+                 "kind": body.get("kind") if body.get("kind") in WELCOME_KINDS else "welcome",
+                 "title": str(body.get("title") or "").strip()[:120], "sub": str(body.get("sub") or "").strip()[:400],
+                 "from": str(body.get("from") or "")[:10], "to": str(body.get("to") or "")[:10]}
+            WELCOME_PATH.parent.mkdir(parents=True, exist_ok=True)
+            WELCOME_PATH.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+            data = str(body.get("image_data") or "")
+            if data or body.get("remove_image"):
+                for f in (ROOT / "data").glob("welcome_image.*"):
+                    f.unlink()
+            m = re.match(r"data:image/(png|jpe?g|gif|webp);base64,(.+)$", data, re.S)
+            if m:
+                ext = ".jpg" if m.group(1).startswith("j") else "." + m.group(1)
+                (ROOT / "data" / ("welcome_image" + ext)).write_bytes(base64.b64decode(m.group(2)))
+        return self.send_json(load_welcome())
     if name == "mail" and method == "GET":
         return self.send_json({"user": sec.get("gmail_user", ""), "has_password": bool(sec.get("gmail_app_password")),
                                "status": mailbox_mod().status})

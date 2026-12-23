@@ -85,6 +85,9 @@ td .sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 .chips input { border: 0; flex: 1; min-width: 120px; padding: 4px; outline: none; }
 
 textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
+.wf { display: grid; gap: 14px; margin-top: 12px; } .wf .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wf .chk { display: flex; gap: 8px; align-items: center; font-weight: 700; } .wf .chk input { width: 20px; height: 20px; }
+.wimg { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } .wimg img { max-height: 90px; max-width: 220px; border-radius: 8px; border: 1px solid var(--line); }
 .status { border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.55; background: #f3f5f8; }
 .status.ok { background: #e9f7ef; color: #146c3b; }
 .status.bad { background: var(--red-soft); color: #9b0012; }
@@ -122,6 +125,7 @@ textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
     <nav class="tabs">
       <button data-tab="schedule" class="on">프로젝트 일정</button>
       <button data-tab="memo">팀 메모</button>
+      <button data-tab="welcome">웰컴 보드</button>
       <button data-tab="settings">설정</button>
     </nav>
     <button class="out" id="logout">나가기</button>
@@ -159,6 +163,26 @@ textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
         <textarea class="memo" id="memo" placeholder="예) 12/30(화) 연말 대청소 · 오후 4시"></textarea>
         <p class="hint">TV ‘사내 공지’ 칸 맨 위에 노란 상자로 고정돼요. 줄바꿈도 그대로 보이고, 세 줄까지 보여요. 내용을 지우고 저장하면 사라져요.</p>
         <div style="margin-top:14px"><button class="primary" id="memo-save">저장</button></div>
+      </div>
+    </section>
+
+    <!-- 웰컴 보드 -->
+    <section id="t-welcome" hidden>
+      <div class="card">
+        <h2>웰컴 보드</h2>
+        <p class="hint" style="margin-top:0">고객 방문 · 행사 · 공사 안내처럼 잠깐 띄울 화면이에요. 표시 기간에만 TV 페이지에 끼어들고, 기간이 끝나면 저절로 빠져요.</p>
+        <div class="wf">
+          <label class="chk"><input type="checkbox" id="w-on"> TV에 보이기</label>
+          <div><label>종류</label>
+            <div class="seg" id="w-kind"><button data-k="welcome" class="on">환영</button><button data-k="event">행사</button><button data-k="notice">공사·안내</button></div></div>
+          <div><label for="w-title">큰 제목</label><input id="w-title" maxlength="120" placeholder="예) Welcome, ○○ 고객사 방문단"></div>
+          <div><label for="w-sub">작은 설명 (줄바꿈 그대로 보여요)</label><textarea class="memo" id="w-sub" style="min-height:90px" maxlength="400" placeholder="예) 2027.01.15 (금) 14:00 · 3층 대회의실"></textarea></div>
+          <div class="two"><div><label for="w-from">표시 시작일</label><input type="date" id="w-from"></div><div><label for="w-to">표시 종료일</label><input type="date" id="w-to"></div></div>
+          <div><label>사진 (고객사 로고 · 포스터 등, 없어도 돼요)</label>
+            <div class="wimg"><img id="w-img" alt="" hidden><input type="file" id="w-file" accept="image/*"><button class="ghost" id="w-noimg" hidden>사진 빼기</button></div></div>
+          <label class="chk"><input type="checkbox" id="w-only"> 이것만 띄우기 (VIP 방문처럼 중요한 날: 다른 페이지 없이 웰컴 보드만)</label>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="primary" id="w-save">저장</button><a href="/?page=4&welcome=preview" target="_blank" class="hint" id="w-view">저장한 내용 TV 화면으로 미리 보기</a></div>
       </div>
     </section>
 
@@ -301,8 +325,9 @@ textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
   // ───────── 탭
   document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
-    for (const t of ["schedule", "memo", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
+    for (const t of ["schedule", "memo", "welcome", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
     if (b.dataset.tab === "memo") loadMemo();
+    if (b.dataset.tab === "welcome") loadWelcome();
     if (b.dataset.tab === "settings") loadMail();
   });
 
@@ -469,6 +494,38 @@ textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
   };
 
   // ───────── 팀 메모
+  // 웰컴 보드
+  let wImage = null, wRemove = false;
+  const wKind = () => ($("w-kind").querySelector(".on") || {}).dataset?.k || "welcome";
+  $("w-kind").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $("w-kind").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); };
+  function showWImg(src) { $("w-img").hidden = !src; $("w-noimg").hidden = !src; if (src) $("w-img").src = src; }
+  async function loadWelcome() {
+    try {
+      const d = await api("welcome");
+      $("w-on").checked = !!d.enabled; $("w-only").checked = !!d.only;
+      $("w-kind").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.k === (d.kind || "welcome")));
+      $("w-title").value = d.title || ""; $("w-sub").value = d.sub || "";
+      $("w-from").value = d.from || todayISO(); $("w-to").value = d.to || todayISO();
+      wImage = null; wRemove = false; $("w-file").value = ""; showWImg(d.image);
+    } catch (e) { toast(e.message, true); }
+  }
+  $("w-file").onchange = () => {
+    const f = $("w-file").files[0]; if (!f) return;
+    if (f.size > 3_500_000) { toast("사진이 너무 커요 (3MB 이하로)", true); $("w-file").value = ""; return; }
+    const rd = new FileReader(); rd.onload = () => { wImage = rd.result; wRemove = false; showWImg(wImage); }; rd.readAsDataURL(f);
+  };
+  $("w-noimg").onclick = () => { wImage = null; wRemove = true; $("w-file").value = ""; showWImg(""); };
+  $("w-save").onclick = async () => {
+    if ($("w-on").checked && !$("w-title").value.trim()) return toast("큰 제목을 넣어 주세요", true);
+    if ($("w-from").value && $("w-to").value && $("w-to").value < $("w-from").value) return toast("종료일이 시작일보다 빨라요", true);
+    try {
+      await api("welcome", "POST", { enabled: $("w-on").checked, only: $("w-only").checked, kind: wKind(), title: $("w-title").value,
+        sub: $("w-sub").value, from: $("w-from").value, to: $("w-to").value, image_data: wImage || "", remove_image: wRemove });
+      wImage = null; wRemove = false;
+      toast($("w-on").checked ? "저장했어요 · 1분 안에 TV에 보여요 (표시 기간에만)" : "저장했어요 · TV에는 안 보여요");
+    } catch (e) { toast(e.message, true); }
+  };
+
   let memoDirty = false;
   $("memo").addEventListener("input", () => { memoDirty = true; });
   async function loadMemo() {
