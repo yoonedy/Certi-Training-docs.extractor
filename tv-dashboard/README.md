@@ -61,6 +61,10 @@ TV PC에 인터넷·OneDrive가 없으면 자료를 직접 넣어 주는 방식�
   - 제목 `[TV공지] …` → 사내 공지. 본문의 `받은시간: / 보낸사람: / 받는사람수: / 전체배포: 예|아니오` 줄을 읽어 `notices_filter`로 거름 (받는사람수 0 = 정보 없음 → 통과)
   - 제목 `[TV엑셀] …` → 첨부된 사내소식 엑셀을 `sourceData/AUEN News/사내소식.xlsx`로 저장 (지금 파일보다 새 메일일 때만). Power Automate '예약된 흐름'으로 3시간마다 보내면 됨
   - 제목 `[TV식단] …` → 첨부 그림을 식단표 폴더에 `받은시각_파일이름`으로 저장 (파일 시각 = 메일 받은 시각)
+  - 제목 `[TV일정] 파일이름` → 첨부된 일정 엑셀을 `sourceData/Project Schedule/`에 그 이름으로 저장 (더 새 메일일 때만, 파일 시각 = 메일 받은 시각).
+    가장 최근 엑셀이 화면에 쓰이고, `/edit`의 schedule.json보다 새 엑셀이 오면 엑셀이 우선.
+    보내는 쪽은 **내 업무 PC**의 `work_pc/install_send_task.bat` (관리자 아님, 한 번 실행): 받는 주소를 묻고 → 한 번 테스트로 보내고 →
+    1시간마다 `\\kr-s-0000006\PTUA\Dashboard_Project Schedule`의 가장 최근 엑셀이 바뀌었을 때만 Outlook으로 보냄 (기록 `work_pc/send_log.txt`)
 - TV 화면은 1분마다 `/api/version`을 물어보고 바뀐 것(일정·메모·공지·식단)만 다시 읽음.
 
 ## 엑셀 연동

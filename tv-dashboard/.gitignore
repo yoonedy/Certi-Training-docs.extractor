@@ -16,3 +16,6 @@ secret.json
 data/mail_notices.json
 data/error.log
 logs/
+work_pc/to_address.txt
+work_pc/last_sent.txt
+work_pc/send_log.txt

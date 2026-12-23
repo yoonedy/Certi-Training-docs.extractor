@@ -84,6 +84,8 @@
   ],
 
   "sites": [
+    { "name": "서산", "lat": 36.78, "lon": 126.45, "keywords": ["Seosan", "서산", "Daesan", "대산"] },
+    { "name": "당진", "lat": 36.89, "lon": 126.63, "keywords": ["Dangjin", "당진"] },
     { "name": "인천", "lat": 37.505, "lon": 126.625, "keywords": ["Shinincheon", "신인천", "Incheon", "인천"] },
     { "name": "수원", "lat": 37.270, "lon": 127.010, "keywords": ["Suwon", "수원"] },
     { "name": "화성", "lat": 37.200, "lon": 126.830, "keywords": ["Hwasung", "Hwaseong", "화성"] },

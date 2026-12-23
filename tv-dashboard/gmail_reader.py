@@ -3,6 +3,7 @@
 - [TV공지] 원래 제목   → 사내 공지 (본문의 '받은시간 / 보낸사람 / 받는사람수 / 전체배포' 줄만 읽음)
 - [TV식단] 파일 이름   → 첨부된 식단표 그림을 식단표 폴더에 저장
 - [TV엑셀] …          → 첨부된 사내소식 엑셀을 자료 폴더에 '사내소식.xlsx'로 저장 (더 새 메일일 때만 덮어씀)
+- [TV일정] 파일 이름   → 첨부된 프로젝트 일정 엑셀을 'Project Schedule' 폴더에 그 이름으로 저장 (더 새 메일일 때만)
 
 메일함은 읽기 전용으로 열어서 메일을 지우거나 '읽음'으로 바꾸지 않는다.
 """
@@ -22,6 +23,8 @@ from pathlib import Path
 NOTICE_TAG = "[TV공지]"
 MENU_TAG = "[TV식단]"
 EXCEL_TAG = "[TV엑셀]"
+SCHEDULE_TAG = "[TV일정]"
+SCHEDULE_EXT = {".xlsx", ".xlsm", ".xlsb", ".xls"}
 EXCEL_NAME = "사내소식.xlsx"
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".jfif", ".gif", ".webp", ".bmp"}
 KEEP_DAYS = 60
@@ -132,6 +135,35 @@ def save_notice_excel(msg, folder):
     return False
 
 
+def save_schedule_excel(msg, folder):
+    """첨부된 일정 엑셀을 folder/원래이름 으로 저장. 파일 시각 = 메일이 온 시각 → 가장 최근 것이 화면에 쓰임.
+    같은 이름 파일이 이미 있고 그게 더 새것이면 그대로 둠 (같은 메일을 다시 읽어도 괜찮음)"""
+    try:
+        when = email.utils.parsedate_to_datetime(msg.get("Date")).timestamp()
+    except Exception:
+        when = time.time()
+    saved = 0
+    for part in msg.walk():
+        name = _decode(part.get_filename())
+        if not name or Path(name).suffix.lower() not in SCHEDULE_EXT or Path(name).name.startswith(("~$", "사내소식")):
+            continue
+        data = part.get_payload(decode=True)
+        # .xlsx/.xlsm/.xlsb = zip(PK로 시작), 옛 .xls = D0 CF 11 E0
+        if not data or not (data[:2] == b"PK" or data[:4] == b"\xd0\xcf\x11\xe0"):
+            continue
+        safe = re.sub(r'[\\/:*?"<>|]+', "_", Path(name).name)
+        target = Path(folder) / safe
+        if target.exists() and target.stat().st_mtime >= when:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+        os.utime(target, (when, when))
+        saved += 1
+    return saved
+
+
 def _folders(imap):
     """받은편지함 + 스팸함 (회사에서 온 자동 메일이 스팸으로 갈 때가 있어서)"""
     out = ["INBOX"]
@@ -145,7 +177,7 @@ def _folders(imap):
     return out
 
 
-def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=None):
+def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=None, schedule_dir=None):
     """메일함을 한 번 확인 → 새 공지는 store(json)에 더하고, 새 식단표 그림은 menu_dir에 저장"""
     with _lock:
         status["last_check"] = dt.datetime.now().isoformat(timespec="seconds")
@@ -154,7 +186,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
         except Exception:
             known = {}
         notices, seen = known.get("notices", {}), set(known.get("seen", []))
-        new_n, new_m, new_x = 0, [], 0
+        new_n, new_m, new_x, new_s = 0, [], 0, 0
         try:
             imap = imaplib.IMAP4_SSL(host, timeout=30)
             try:
@@ -176,7 +208,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
                         uid = re.search(rb"UID (\d+)", item[0])
                         h = email.message_from_bytes(item[1])
                         subj, mid = _decode(h.get("Subject")), (h.get("Message-ID") or "").strip()
-                        if uid and any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG)) and mid not in seen:
+                        if uid and any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG, SCHEDULE_TAG)) and mid not in seen:
                             wanted.append((uid.group(1), mid, subj))
                     for uid, mid, subj in wanted:
                         typ, body = imap.uid("fetch", uid, "(BODY.PEEK[])")
@@ -184,7 +216,10 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
                         if not raw:
                             continue
                         msg = email.message_from_bytes(raw)
-                        if EXCEL_TAG in subj:
+                        if SCHEDULE_TAG in subj:
+                            if schedule_dir:
+                                new_s += save_schedule_excel(msg, schedule_dir)
+                        elif EXCEL_TAG in subj:
                             if source_dir:
                                 new_x += save_notice_excel(msg, source_dir)
                         elif NOTICE_TAG in subj:
@@ -217,7 +252,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
         Path(store).write_text(json.dumps({"notices": notices, "seen": sorted(seen)[-2000:]}, ensure_ascii=False, indent=1),
                                encoding="utf-8")
         status.update(ok=True, notices=len(notices), menus=status.get("menus", 0) + len(new_m),
-                      message=f"확인 완료 · 새 공지 엑셀 {new_x}개 · 새 식단표 {len(new_m)}장" + (f" · 새 공지 메일 {new_n}건" if new_n else ""))
+                      message=f"확인 완료 · 새 일정 엑셀 {new_s}개 · 새 공지 엑셀 {new_x}개 · 새 식단표 {len(new_m)}장" + (f" · 새 공지 메일 {new_n}건" if new_n else ""))
         return dict(status)
 
 

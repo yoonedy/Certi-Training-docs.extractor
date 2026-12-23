@@ -335,8 +335,9 @@
     return out;
   }
 
-  // 한 번에 쭉 도는 코스: 천안 출발 → (천안 둘레를 시계방향으로) 현장마다 들러 1초 멈춤 → 마지막 현장에서 천안으로
-  //   예) 천안 → 평택 → 수원 → 판교 → 분당 → 울산 → 광양 → 여수 → 천안
+  // 차가 도는 순서 (손그림 그대로)
+  //   ① 천안 → 수도권(천안 위쪽 현장들) 한 바퀴 → 천안
+  //   ② 천안 → 동쪽(울산 등) → ③ 남해안(여수·광양) → ④ 서쪽(서산·당진 등이 있으면 들름) → 천안
   //   천안에서는 공장 옆에 멈춰 서서 다음 방향으로 차를 돌린 뒤 출발 (공장 아이콘을 가로지르지 않음)
   const STOP_MERGE = 90;     // 이 거리(px) 안의 핀들은 차가 한 번만 들름
   const STOP_NEAR_HOME = 75; // 천안에서 이보다 가까운 핀은 따로 들르지 않음
@@ -344,7 +345,9 @@
   const HOME_CLEAR = 62;     // 공장 아이콘 둘레 이 반경 안으로는 들어가지 않음
   function setCarStops(pins) {
     const seen = new Set(), h = homePoint();
-    const key = (p) => (Math.atan2(p.y - h.y, p.x - h.x) + Math.PI) % (2 * Math.PI); // 서 → 북 → 동 → 남 순서
+    const ang = (p) => Math.atan2(p.y - h.y, p.x - h.x);           // 화면 기준: 위쪽(북) = -90°
+    const NORTH = (60 * Math.PI) / 180;                               // 북쪽 ±60° 안 = 수도권 쪽
+    const isNorth = (p) => Math.abs(ang(p) + Math.PI / 2) <= NORTH;
     // 핀이 다닥다닥 붙은 곳(수원·판교·분당처럼)은 차가 한 번만 들름 → 핀 하나하나에 서느라 갈팡질팡하지 않게
     //   (핀은 지도에 그대로 각각 표시됨. 차가 서는 곳만 묶음)
     const groups = [];
@@ -353,8 +356,14 @@
       const g = groups.find((q) => q.some((r) => Math.hypot(r.x - p.x, r.y - p.y) < STOP_MERGE));
       if (g) g.push(p); else groups.push([p]);
     }
-    carStops = groups.map((g) => ({ x: g.reduce((a, p) => a + p.x, 0) / g.length, y: Math.max(...g.map((p) => p.y)) }))
-      .sort((a, b) => key(a) - key(b));
+    const stops = groups.map((g) => ({ x: g.reduce((a, p) => a + p.x, 0) / g.length, y: Math.max(...g.map((p) => p.y)) }));
+    const TAU = 2 * Math.PI;
+    // ① 수도권: 서쪽에서 시작해 시계방향(서 → 북 → 동)
+    const north = stops.filter(isNorth).sort((a, b) => ((ang(a) + TAU) % TAU) - ((ang(b) + TAU) % TAU));
+    // ②~④ 나머지: 북동쪽에서 시작해 시계방향(동 → 남 → 서)
+    const from = -Math.PI / 2 + NORTH;
+    const rest = stops.filter((p) => !isNorth(p)).sort((a, b) => ((ang(a) - from + TAU) % TAU) - ((ang(b) - from + TAU) % TAU));
+    carStops = north.length && rest.length ? [...north, { home: true }, ...rest] : [...north, ...rest];
     void seen;
     if (!carStops.length) carLeg = null;
     else if (!carLeg && !carWait) { carPos = null; carAtHome = true; carNext = 0; } // 해안선을 돌던 중이면 천안에서 새로 출발
@@ -380,11 +389,20 @@
   }
   function nextLeg() {
     let target;
-    if (carNext < carStops.length) { target = parkAt(carStops[carNext], false); carAtHome = false; }
-    else { target = parkAt(homePoint(), true); carAtHome = true; }
-    carNext = carAtHome ? 0 : carNext + 1;
-    const hop = Math.hypot(target.x - carPos.x, target.y - carPos.y);
-    const pts = avoidHome(hop < SHORT_HOP ? straight(carPos, target) : roadPath(carPos, target));
+    const wasHome = carAtHome, h = homePoint();
+    const s = carStops[carNext];
+    if (s && !s.home) { target = parkAt(s, false); carAtHome = false; carNext++; }
+    else { target = parkAt(homePoint(), true); carAtHome = true; carNext = s ? carNext + 1 : 0; } // 수도권 한 바퀴 뒤 천안에 한 번 섬
+    // 천안 공장 왼쪽에 서 있다가 동쪽·남쪽(울산 등)으로 갈 때는 공장 아래쪽으로 돌아 나감 (위로 돌아 수도권 쪽으로 가는 것처럼 보이지 않게)
+    //   동쪽에서 천안으로 돌아올 때도 같은 길로 들어옴
+    const south = { x: h.x - 24, y: h.y + 74 };
+    const eastOf = (p) => p.x > h.x + 40 && p.y > h.y - 40;
+    let a = carPos, b = target, head = [], tail = [];
+    if (wasHome && !carAtHome && eastOf(target)) { head = straight(carPos, south); a = south; }
+    if (carAtHome && !wasHome && eastOf(carPos)) { tail = straight(south, target); b = south; }
+    const hop2 = Math.hypot(b.x - a.x, b.y - a.y);
+    const mid = hop2 < SHORT_HOP ? straight(a, b) : roadPath(a, b);
+    const pts = avoidHome([...head, ...mid.slice(head.length ? 1 : 0), ...tail.slice(1)]);
     const cum = [0];
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
     const len = cum[cum.length - 1];
@@ -788,7 +806,7 @@
       <div class="kpi fat"><b>${count((r) => r.phases.some((p) => p.key === "fat" && p.s >= nextMonth && p.s < afterNext))}</b><span>다음 달 FAT</span></div>
       ${updStamp(data.updated, t)}
       <div class="b-key"><span><i class="k-abb"></i>ABB work</span><span><i class="k-fat"></i>FAT·납품 🚚</span>
-        <span><i class="k-site"></i>현장작업</span><span><b class="k-ld">!</b>인력 겹침 <small>(누르면 보기)</small></span><span><i class="k-today"></i>이번 달</span></div>`;
+        <span><i class="k-site"></i>현장작업</span><span><b class="k-ld">!</b>인력 겹침</span><span><i class="k-today"></i>이번 달</span></div>`;
     const todayLeft = (board.today / 12) * 100;
     $("board-head").innerHTML = '<div class="h-name">프로젝트 · 담당자 · 다음 일정</div>' +
       `<div class="h-months">` +

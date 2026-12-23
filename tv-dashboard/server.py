@@ -237,9 +237,21 @@ def load_schedule_json():
     return json.loads(schedule_json().read_text(encoding="utf-8"))
 
 
+def schedule_excel(cfg):
+    path = newest_match(cfg["excel_path"])
+    if not path.exists() and path.parent.is_dir():
+        # 파일 이름이 Schedule…가 아니어도: 자료 폴더의 엑셀 중 사내소식이 아닌 가장 최근 것
+        hits = [f for f in path.parent.glob("*.xls*") if f.is_file() and not f.name.startswith(("~$", "사내소식"))]
+        if hits:
+            path = max(hits, key=lambda f: f.stat().st_mtime)
+    return path
+
+
 def get_schedule(cfg):
     sj = schedule_json()
-    if sj.is_file():  # 입력 화면(/edit)으로 관리하는 일정
+    xl = schedule_excel(cfg)
+    # 입력 화면(/edit)으로 관리하는 일정(schedule.json)이 있어도, 메일([TV일정])로 더 새 엑셀이 오면 엑셀을 씀
+    if sj.is_file() and not (xl.exists() and xl.stat().st_mtime > stamp(sj)):  # 입력 화면(/edit)으로 관리하는 일정
         try:
             d = load_schedule_json()
             projects = []
@@ -251,12 +263,7 @@ def get_schedule(cfg):
             return {"file": "입력 화면", "updated": (d.get("updated") or "")[:16], "projects": projects, "warnings": []}
         except Exception as e:
             return {"error": f"schedule.json을 읽지 못함: {e}", "projects": []}
-    path = newest_match(cfg["excel_path"])
-    if not path.exists() and path.parent.is_dir():
-        # 파일 이름이 Schedule…가 아니어도: 자료 폴더의 엑셀 중 사내소식이 아닌 가장 최근 것
-        hits = [f for f in path.parent.glob("*.xls*") if f.is_file() and not f.name.startswith(("~$", "사내소식"))]
-        if hits:
-            path = max(hits, key=lambda f: f.stat().st_mtime)
+    path = xl
     if not path.exists():
         return {"error": f"엑셀 파일 없음: {path}", "projects": []}
     mtime = path.stat().st_mtime
@@ -868,7 +875,7 @@ def mail_check_now():
     cfg = load_config()
     return mailbox_mod().check(sec["gmail_user"], sec["gmail_app_password"].replace(" ", ""), MAIL_STORE,
                                resolve(cfg["menu_weekly_dir"]), host=imap_host(sec["gmail_user"]),
-                               source_dir=NOTICES_DIR or SOURCE_DIR)
+                               source_dir=NOTICES_DIR or SOURCE_DIR, schedule_dir=SCHEDULE_DIR or SOURCE_DIR)
 
 
 IMAP_HOSTS = {"gmail.com": "imap.gmail.com", "naver.com": "imap.naver.com", "daum.net": "imap.daum.net",
@@ -954,7 +961,7 @@ class Handler(SimpleHTTPRequestHandler):
             f = team_memo_path()
             return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
         if p == "/api/version":  # TV 화면이 1분마다 물어봄 → 바뀐 것만 다시 읽음
-            return self.send_json({"schedule": stamp(schedule_json()) or stamp(newest_match(cfg["excel_path"])),
+            return self.send_json({"schedule": max(stamp(schedule_json()), stamp(schedule_excel(cfg))),
                                    "memo": stamp(team_memo_path()),
                                    "notices": stamp(MAIL_STORE) + stamp(newest_match((cfg.get("notices_excel") or {}).get("path", "{source}/사내소식*.xls*"))),
                                    "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
