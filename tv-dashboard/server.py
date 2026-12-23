@@ -34,6 +34,14 @@ import xml.etree.ElementTree as ET
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# 자동 시작(run_server_boot.bat)처럼 출력이 파일로 갈 때 윈도우는 영어 코드페이지(cp1252)를 써서
+# 한글을 print하면 서버가 죽음 → 출력은 항상 UTF-8, 못 쓰는 글자는 ?로
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 ROOT = Path(__file__).resolve().parent
 # 설치 묶음(install_offline)에 든 파이썬은 스크립트 폴더를 자동으로 안 찾으므로 직접 넣어 줌
 for _p in (ROOT, ROOT / "pylib"):

@@ -9,6 +9,9 @@ if /i "%~1"=="loop" goto main
 start "TV server boot" /b cmd /c ""%~f0" loop"
 exit /b 0
 :main
+REM Korean messages in the log: always UTF-8 (otherwise Python crashes when writing to the log file)
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 set "PY=python"
 if exist "%~dp0python\python.exe" set "PY=%~dp0python\python.exe"
 if not exist "%~dp0logs" mkdir "%~dp0logs"
