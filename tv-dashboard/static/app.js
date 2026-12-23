@@ -253,14 +253,14 @@
     if (layer !== root) layer.innerHTML = "";
     const g = svg("g", { id: "home-mark" }, layer);
     // 공장 아이콘(톱니 지붕 + 굴뚝, 벽면에 ABB 로고) 아래에 '천안'을 가운데 맞춰 표시
-    const f = svg("g", { transform: `translate(${h.x},${h.y})` }, g);
+    const f = svg("g", { transform: `translate(${h.x},${h.y}) scale(.82)` }, g);
     f.innerHTML = `
       <ellipse cx="0" cy="1.5" rx="30" ry="4" fill="rgba(30,35,50,.12)"/>
       <rect x="15" y="-33" width="6" height="16" rx="1" fill="#3a4150"/>
       <path d="M-27,-17 L-27,-27 L-15,-19 L-15,-27 L-3,-19 L-3,-27 L9,-19 L9,-27 L24,-17 Z" fill="#3a4150" stroke="#3a4150" stroke-width="2" stroke-linejoin="round"/>
       <rect x="-27" y="-18" width="54" height="18" rx="2.5" fill="#fff" stroke="#3a4150" stroke-width="2.2"/>
       <image href="abb-logo.png" x="-15" y="-14.4" width="30" height="${(30 * 66 / 174).toFixed(2)}"/>`;
-    svg("text", { class: "home-label", x: h.x, y: h.y + 20, "text-anchor": "middle" }, g).textContent = name;
+    svg("text", { class: "home-label", x: h.x, y: h.y + 17, "text-anchor": "middle" }, g).textContent = name;
   }
 
   // 고속도로망을 단순화한 길 (길은 그리지 않고 차가 이 길을 따라 부드럽게 달림)
@@ -804,12 +804,12 @@
   }
 
   // 단계 막대: FAT 바로 뒤 납품은 한 막대("FAT 🚚")로 합치고, 겹치지 않는 단계는 한 줄에 이어서 그림
-  const BAR_MIN = { abb: 0.35, fat: 0.62, del: 0.3, site: 0.4 };
-  const FAT_TRUCK_MIN = 0.78; // "FAT 🚚" 글자가 들어갈 너비
+  const BAR_MIN = { abb: 0.35, fat: 0.62, del: 0.72, site: 0.4 };
+  const FAT_TRUCK_MIN = 0.86; // "FAT·납품 🚚" 글자가 들어갈 너비
   function boardBars(r) {
     let bars = r.phases.filter((p) => p.visible).map((p) => ({ ...p, dto: Math.min(12, Math.max(p.to, p.from + BAR_MIN[p.key])) }));
     const fat = bars.find((b) => b.key === "fat"), del = bars.find((b) => b.key === "del");
-    if (fat && del && daysTo(fat.e, del.s) <= 14) {
+    if (fat && del && daysTo(fat.e, del.s) <= 14) { // FAT 바로 뒤 납품은 한 막대에 "FAT · 납품 🚚" 로 같이 표시
       fat.dto = Math.max(fat.dto, del.dto);
       fat.truck = true;
       fat.dto = Math.min(12, Math.max(fat.dto, fat.from + FAT_TRUCK_MIN));
@@ -821,10 +821,14 @@
     const lanes = [];
     for (const b of bars.sort((a, c) => a.from - c.from)) {
       let k = lanes.findIndex((prev) => !prev || prev.dto <= b.from + 0.01);
-      if (k < 0) k = lanes.findIndex((prev) => prev.to <= b.from + 0.02 && prev.dto - b.from <= 0.35 && b.from - prev.from >= 0.3);
+      if (k < 0) k = lanes.findIndex((prev) => prev.to <= b.from + 0.02 && prev.dto - b.from <= (prev.truck ? 0.75 : 0.35) && b.from - prev.from >= 0.3);
       if (k < 0) { k = lanes.length; lanes.push(null); }
       const prev = lanes[k];
-      if (prev && prev.dto > b.from) prev.dto = b.from - 0.04;
+      // FAT·납품 막대는 글자가 다 보이게 그대로 두고, 바로 뒤 막대(현장작업 등)의 시작을 살짝 뒤로 밀어 붙임
+      if (prev && prev.dto > b.from) {
+        if (prev.truck) { b.from = prev.dto + 0.04; b.dto = Math.max(b.dto, b.from + BAR_MIN[b.key]); }
+        else prev.dto = b.from - 0.04;
+      }
       lanes[k] = b;
       b.lane = k;
     }
@@ -889,8 +893,8 @@
   function barHTML(ph, top) {
     const left = (ph.from / 12) * 100, width = ((ph.dto - ph.from) / 12) * 100;
     const px = (width / 100) * 1240; // 대략적인 막대 너비(px)
-    let text = ph.truck ? (px > 115 ? "FAT·납품 🚚" : px > 76 ? "FAT 🚚" : "FAT") : ph.key === "del" ? (px > 30 ? "🚚" : "")
-      : px > 105 ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
+    let text = ph.truck ? (px >= 100 ? "FAT · 납품 🚚" : "FAT·납품 🚚") : ph.key === "del" ? (px > 70 ? "납품 🚚" : px > 30 ? "🚚" : "")
+      : px > (ph.key === "site" ? 78 : 105) ? PH_LONG[ph.key] : px > 44 ? (ph.key === "abb" ? "ABB" : PH_SHORT[ph.key]) : "";
     const until = px > 240 ? `<small>~${yymmdd(ph.e)}</small>` : "";
     const badge = ph.load ? `<b class="ld ${ph.load}" data-ov="${ovKey(ph)}" title="${ph.load === "extreme" ? "과부하" : "주의"}">!</b>` : "";
     // 오늘 이전에 지난 부분은 옅게 (지금 어디쯤인지 한눈에)
@@ -953,7 +957,7 @@
           <div class="st ${cls}"><b>${esc(big)}</b><small>${esc(small)}</small></div>
           <div class="txt"><div class="nm" title="${esc(r.name)}">${esc(displayName(r))}</div>
             <div class="who"><span class="no">KR-${esc(r.no)}</span>${r.pm ? `PM <b>${esc(r.pm)}</b>` : ""}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""}</div>
-            ${next ? `<div class="nx"><i>다음</i>${esc(next)}</div>` : ""}</div>
+            ${next ? `<div class="nx">${esc(next)}</div>` : ""}</div>
         </div>
         <div class="r-track"><i class="nowcol"></i><div class="lanes" style="height:${laneH}px">${barsHtml}</div></div>
         <div class="r-end"><b>${String(r.st.end.getFullYear()).slice(2)}.${pad(r.st.end.getMonth() + 1)}</b><span>${left <= 0 ? "이번 달" : left + "개월 남음"}</span></div>

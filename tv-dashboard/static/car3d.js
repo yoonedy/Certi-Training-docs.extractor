@@ -97,10 +97,10 @@ window.Car3D = {
     } else roll *= 1 - Math.min(1, dt * 4);
     spin -= (step || 0) / 3.3 / 2;   // 지도 2px = 3D 1
     car.rotation.y = yaw;
-    car.userData.body.rotation.x = roll;
+    car.userData.body.rotation.x = 0;   // 차체 기울임 없음 → 옆면 로고가 흔들리지 않게
     car.userData.wheels.forEach((w) => (w.rotation.z = spin));
     // 지붕 로고는 늘 바로 읽히게 (차가 돌아도 글자는 화면 기준 가로)
-    car.userData.roofLogo.rotation.z = -yaw;
+    // 지붕·옆면 로고는 차에 붙어 있는 그대로 (따로 돌지 않음)
     canvas.style.left = (p.x - SIZE / 2) + "px";
     canvas.style.top = (p.y - 64 - SIZE / 2 - 6) + "px";
     renderer.render(scene, cam);

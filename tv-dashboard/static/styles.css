@@ -503,3 +503,14 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .b-load .b-cell.grid .pill { text-align: center; }
 .b-head .h-month.now, .b-head .h-month.now.lbl-l, .b-head .h-month.now.lbl-r { flex-direction: column; gap: 1px; white-space: nowrap; padding-top: 8px; }
 .b-head .h-month.now em { font-size: 10.5px; padding: 0 6px; line-height: 15px; }
+/* ── 수정 3: 위 숫자칸 '다음 달 FAT' 검정 · 이름표 과부하=빨강 / 주의=진한 주황 · 막대 글자(현장작업·FAT·납품) 진회색 */
+.b-sum .kpi.fat b { color: #111; }
+.pill.high { background: #e2710c; color: #fff; border: 1px solid #c95f05; }
+.pill.extreme { background: #fde2e2; color: #c62828; border: 1px solid #ef9a9a; font-weight: 800; }
+.bar.site, .bar.fat, .bar.del { color: #2b2f37; }
+.bar.del { padding: 0 6px; font-size: 14px; }
+.bar.fat span { letter-spacing: -.3px; }
+.bar.fat { padding: 0 7px; }
+.bar.fat span { font-size: 14px; letter-spacing: -.4px; text-overflow: clip; }
+.bar.fat { padding: 0 6px; }
+.bar.fat span { font-size: 13.5px; letter-spacing: -.5px; }
