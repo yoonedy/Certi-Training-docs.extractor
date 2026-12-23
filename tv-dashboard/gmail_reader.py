@@ -38,7 +38,13 @@ def _decode(s):
         return ""
     out = []
     for part, enc in email.header.decode_header(s):
-        out.append(part.decode(enc or "utf-8", "replace") if isinstance(part, bytes) else part)
+        if isinstance(part, bytes):
+            # 인코딩 표시 없이 한글이 그대로 온 제목(unknown-8bit)도 읽기: UTF-8 → 안 되면 한국어 윈도우(cp949)
+            try:
+                part = part.decode(enc if enc and enc != "unknown-8bit" else "utf-8")
+            except (LookupError, UnicodeDecodeError):
+                part = part.decode("cp949", "replace")
+        out.append(part)
     return "".join(out).strip()
 
 
@@ -202,10 +208,14 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
                     typ, heads = imap.uid("fetch", b",".join(uids),
                                           "(BODY.PEEK[HEADER.FIELDS (SUBJECT MESSAGE-ID)])")
                     wanted = []
-                    for item in heads or []:
+                    heads = heads or []
+                    for i, item in enumerate(heads):
                         if not isinstance(item, tuple):
                             continue
+                        # 메일 번호(UID) 위치가 메일 서버마다 다름: 지메일은 앞(item[0]), 네이버 등은 내용 뒤 다음 줄에 옴
                         uid = re.search(rb"UID (\d+)", item[0])
+                        if not uid and i + 1 < len(heads) and isinstance(heads[i + 1], bytes):
+                            uid = re.search(rb"UID (\d+)", heads[i + 1])
                         h = email.message_from_bytes(item[1])
                         subj, mid = _decode(h.get("Subject")), (h.get("Message-ID") or "").strip()
                         if uid and any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG, SCHEDULE_TAG)) and mid not in seen:

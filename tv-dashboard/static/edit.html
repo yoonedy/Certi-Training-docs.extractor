@@ -168,13 +168,14 @@ textarea.memo { min-height: 160px; font-size: 18px; line-height: 1.5; }
         <h2>메일 연결 (사내 공지 · 식단표 자동 받기)</h2>
         <div class="grid-form">
           <div><label for="g-user">현황판 전용 메일 주소 (지메일 · 네이버 · 다음)</label><input id="g-user" placeholder="예) auen.tv@gmail.com 또는 auen.tv@naver.com" autocomplete="off"></div>
-          <div><label for="g-pw">앱 비밀번호 (16글자)</label><input id="g-pw" type="password" autocomplete="new-password" placeholder="">
+          <div><label for="g-pw">앱 비밀번호 (네이버 12글자 · 지메일 16글자)</label><input id="g-pw" type="password" autocomplete="new-password" placeholder="">
             <p class="hint">로그인 비밀번호가 아니라 ‘앱 비밀번호’예요 (지메일: 구글 계정 → 앱 비밀번호 / 네이버: 메일 환경설정에서 IMAP 사용 + 2단계 인증의 애플리케이션 비밀번호). 한 번 저장하면 다시 보이지 않아요 (바꿀 때만 새로 넣기).</p></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="g-save">저장하고 연결 확인</button><button id="g-check">지금 메일 확인</button></div>
           <div class="status" id="g-status">확인 전</div>
         </div>
         <ol class="steps">
           <li>제목에 <b>[TV엑셀]</b>이 있으면 첨부된 사내소식 엑셀을, <b>[TV식단]</b>이 있으면 첨부 그림을 식단표로 저장해요.</li>
+          <li>제목에 <b>[TV일정]</b>이 있으면 첨부된 일정 엑셀을 Project Schedule 폴더에 저장해요 (파일 이름이 Schedule로 시작해야 TV에 나와요).</li>
           <li>30분마다 자동으로 확인해요. 메일은 지우거나 읽음 처리하지 않아요.</li>
         </ol>
       </div>
