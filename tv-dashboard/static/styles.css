@@ -516,5 +516,5 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .bar.fat span { font-size: 13.5px; letter-spacing: -.5px; }
 /* 과부하: 글자는 검정, 음영·테두리만 빨강 */
 .pill.extreme { background: #fde2e2; color: #111; border: 1px solid #e53935; font-weight: 800; }
-/* 과부하 이름: 아주 진한 빨강 글자 (음영·테두리는 그대로) */
-.pill.extreme { color: #8e0d0d; }
+/* 과부하: 빨간 바탕에 하얀 글씨 (주의 = 주황 바탕에 하얀 글씨와 짝) */
+.pill.extreme { background: #d93025; color: #fff; border: 1px solid #b3261e; }
