@@ -59,13 +59,11 @@
     { id: "page-map", title: "KR AUEN PROJECT OVERVIEW" },
     { id: "page-board", title: "KR AUEN PROJECT SCHEDULE" },
     { id: "page-info", title: "KR AUEN NEWS & LIFE" },
-    { id: "page-welcome", title: "KR AUEN WELCOME BOARD", disabled: true }, // 입력 화면에서 켠 기간에만
   ];
   let pageIdx = 0, pageTimer = null;
 
   function showPage(i) {
-    const wel = PAGES.find((p) => p.id === "page-welcome");
-    const enabled = wel.only && !wel.disabled ? [wel] : PAGES.filter((p) => !p.disabled); // '이것만 띄우기'면 웰컴 보드만
+    const enabled = PAGES.filter((p) => !p.disabled);
     pageIdx = (i + enabled.length) % enabled.length;
     const page = enabled[pageIdx];
     for (const p of PAGES) $(p.id).classList.toggle("active", p === page);
@@ -1408,40 +1406,6 @@
     if ($("td-md")) renderToday();
   }
 
-  // ───────────────────────── 4. 웰컴 보드
-  let WEL = null;
-  const WB_KIND = { welcome: "Welcome", event: "Event", notice: "Notice" };
-  function welcomeOn() {
-    if (!WEL || !WEL.title) return false;
-    if (params.get("welcome") === "preview") return true; // 입력 화면의 '미리 보기'
-    if (!WEL.enabled) return false;
-    const t = ymdKey(today());
-    return (!WEL.from || WEL.from <= t) && (!WEL.to || t <= WEL.to);
-  }
-  const ymdKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  async function loadWelcome() {
-    try { WEL = await getJSON("/api/welcome"); } catch (e) { return; }
-    const pg = PAGES.find((p) => p.id === "page-welcome");
-    const on = welcomeOn(), only = on && !!WEL.only && params.get("welcome") !== "preview";
-    const changed = pg.disabled === on || pg.only !== only;
-    pg.disabled = !on; pg.only = only;
-    const el = $("page-welcome"), kind = WB_KIND[WEL.kind] ? WEL.kind : "welcome";
-    el.className = "page " + kind + (el.classList.contains("active") ? " active" : "");
-    if (params.get("wb") === "dark") el.classList.add("dark"); // 디자인 비교용
-    const d = today(), dateTxt = `${d.getFullYear()}. ${pad(d.getMonth() + 1)}. ${pad(d.getDate())}`;
-    el.innerHTML = on ? `<div class="wb">
-        <div class="wb-main">
-          <div class="wb-kind">${WB_KIND[kind]}</div>
-          <h2 class="wb-title${WEL.title.length > 24 ? " long" : ""}">${esc(WEL.title)}</h2>
-          ${WEL.sub ? `<p class="wb-sub">${esc(WEL.sub)}</p>` : ""}
-        </div>
-        ${WEL.image ? `<div class="wb-side"><img src="${esc(WEL.image)}" alt=""></div>` : ""}
-        <div class="wb-foot"><span><b>ABB Korea</b> · AUEN</span><span>${dateTxt}</span></div></div>` : "";
-    // 켜지거나 꺼지면 페이지 순서를 다시 (이것만 띄우기면 바로 웰컴 보드로)
-    if (changed && started && !params.has("page")) showPage(only ? 0 : pageIdx);
-  }
-  let started = false;
-
   // ───────────────────────── 시작
 
   async function init() {
@@ -1461,7 +1425,7 @@
     setInterval(tickClock, 10000);
 
     const refresh = () => {
-      loadSchedule(); loadMemo(); loadMenu(); loadToday(); loadWelcome();
+      loadSchedule(); loadMemo(); loadMenu(); loadToday();
       if (OFFLINE) return;
       loadWeather(); loadStocks(); loadNews("abb", "abb-news", 8); loadEconomy();
     };
@@ -1480,7 +1444,6 @@
           if (v.memo !== ver.memo) loadTeamMemo();
           if (v.notices !== ver.notices) loadNotices();
           if (v.menu !== ver.menu) loadMenu();
-          if (v.welcome !== ver.welcome) loadWelcome();
         }
         ver = v;
       } catch (e) { /* 다음 번에 */ }
@@ -1495,9 +1458,7 @@
     // 매일 새벽 4시 전체 새로고침 (코드·설정 변경 반영, 메모리 정리)
     setInterval(() => { if (new Date().getHours() === 4 && performance.now() > 3600000) location.reload(); }, 600000);
 
-    await loadWelcome();
     const fixedPage = parseInt(params.get("page"), 10);
-    started = true;
     showPage(fixedPage ? fixedPage - 1 : 0);
   }
 

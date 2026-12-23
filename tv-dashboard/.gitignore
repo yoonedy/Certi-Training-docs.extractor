@@ -19,5 +19,3 @@ logs/
 work_pc/to_address.txt
 work_pc/last_sent.txt
 work_pc/send_log.txt
-data/welcome.json
-data/welcome_image.*

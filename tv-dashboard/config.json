@@ -33,7 +33,7 @@
     "enabled": true, "switch_weekday": 4, "switch_hour": 18, "early_from_weekday": 2
   },
 
-  "rotation_seconds": [60, 40, 40, 20],
+  "rotation_seconds": [60, 40, 40],
   "board_scroll": true,
   "touch_hold_seconds": 60,
   "board_page_seconds": 15,
