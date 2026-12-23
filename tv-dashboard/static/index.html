@@ -96,8 +96,8 @@
 <script src="korea-map.js"></script>
 <script src="schedule-logic.js"></script>
 <div id="detail"></div>
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
-<script type="module" src="car3d.js"></script>
+<!-- 3D 자동차: car3d.js + three.js를 한 파일로 묶은 것 (TV의 옛 브라우저는 importmap·module을 못 읽음). car3d.js를 고치면 다시 묶기: README 참고 -->
+<script src="car3d.bundle.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

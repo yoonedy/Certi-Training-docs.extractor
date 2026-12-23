@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>3D check</title>
+<style>body{font:28px sans-serif;padding:40px;background:#fff;color:#111}b{display:inline-block;min-width:90px}.ok{color:#1a7f37}.no{color:#c62828}</style></head>
+<body><h2>TV 브라우저 3D 점검</h2><div id="out"></div>
+<script>
+var out = document.getElementById("out");
+function row(name, ok, info) { out.innerHTML += "<p><b class='" + (ok ? "ok'>OK" : "no'>NO") + "</b> " + name + (info ? " <small>(" + info + ")</small>" : "") + "</p>"; }
+var c = document.createElement("canvas"), gl = null;
+try { gl = c.getContext("webgl") || c.getContext("experimental-webgl"); } catch (e) {}
+row("WebGL (3D 그리기)", !!gl, gl ? (gl.getParameter(gl.VERSION) || "") : "");
+var gl2 = null; try { gl2 = c.getContext("webgl2"); } catch (e) {}
+row("WebGL2", !!gl2);
+row("module script", "noModule" in document.createElement("script"));
+row("importmap", !!(HTMLScriptElement.supports && HTMLScriptElement.supports("importmap")));
+out.innerHTML += "<p><small>" + navigator.userAgent + "</small></p>";
+var s = document.createElement("script"); s.src = "car3d.bundle.js";
+var page = document.createElement("div"); page.id = "page-map"; page.style.cssText = "position:relative;height:220px"; document.body.appendChild(page);
+s.onload = function () { row("3D 자동차 파일 실행", !!window.Car3D); if (window.Car3D) { var t0 = 0; (function f(t) { window.Car3D.draw({ x: 200, y: 200 }, { x: Math.cos(t / 1500), y: Math.sin(t / 1500) }, 1, 0.016); requestAnimationFrame(f); })(0); } };
+s.onerror = function () { row("3D 자동차 파일 실행", false, "load error"); };
+window.onerror = function (m) { row("오류", false, m); };
+document.body.appendChild(s);
+</script></body></html>
