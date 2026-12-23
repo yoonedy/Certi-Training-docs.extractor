@@ -528,3 +528,8 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .b-load .b-cell .pill.high, .b-load .b-cell .pill.extreme { background: #f1f3f7; color: #1d2230; border: 1px solid #d8dde6; font-weight: 700; }
 .b-load .l-name .k-ld { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 900; margin: 0 2px 0 3px; }
 .b-load .l-name .k-ld.high { background: var(--orange); } .b-load .l-name .k-ld.extreme { background: #a8191b; }
+/* 주의 팝업: 노랗게 보이지 않게 더 진한 주황 */
+.ov-item { border-left-color: #e2620a; }
+.ov-who em { background: #fde3cf; color: #b9500a; }
+.ov-item li.me { background: #fdeee2; }
+.ov-card::before { opacity: 1; }

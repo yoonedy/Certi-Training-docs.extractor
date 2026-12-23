@@ -889,7 +889,7 @@
     const siteOf = (p) => p.phases.find((x) => x.key === "site" || (p.st.annual && x.key === "abb"));
     const el = $("detail");
     const red = byList.some((o) => o.level === "extreme"); // 부하가 있으면 팝업 윗줄·꼬리표도 빨강
-    el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e07b12;--cat-soft:#fef1e2"}">
+    el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e2620a;--cat-soft:#fde3cf"}">
         <button class="dp-close" aria-label="닫기">✕</button>
         <div class="dp-top"><span class="dp-badge">${red ? "부하" : "주의"}</span><span class="dp-no">KR-${esc(r.no)}</span></div>
         <h2>${esc(displayName(r))}</h2>
