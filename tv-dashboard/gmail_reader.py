@@ -193,6 +193,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
             known = {}
         notices, seen = known.get("notices", {}), set(known.get("seen", []))
         new_n, new_m, new_x, new_s = 0, [], 0, 0
+        tagged = 0   # 제목에 [TV...]가 붙은 메일 수 (점검용: 0이면 메일을 아예 못 찾은 것)
         try:
             imap = imaplib.IMAP4_SSL(host, timeout=30)
             try:
@@ -218,7 +219,9 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
                             uid = re.search(rb"UID (\d+)", heads[i + 1])
                         h = email.message_from_bytes(item[1])
                         subj, mid = _decode(h.get("Subject")), (h.get("Message-ID") or "").strip()
-                        if uid and any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG, SCHEDULE_TAG)) and mid not in seen:
+                        has_tag = any(t in subj for t in (NOTICE_TAG, MENU_TAG, EXCEL_TAG, SCHEDULE_TAG))
+                        tagged += has_tag
+                        if uid and has_tag and mid not in seen:
                             wanted.append((uid.group(1), mid, subj))
                     for uid, mid, subj in wanted:
                         typ, body = imap.uid("fetch", uid, "(BODY.PEEK[])")
@@ -262,7 +265,7 @@ def check(user, password, store, menu_dir, host="imap.gmail.com", source_dir=Non
         Path(store).write_text(json.dumps({"notices": notices, "seen": sorted(seen)[-2000:]}, ensure_ascii=False, indent=1),
                                encoding="utf-8")
         status.update(ok=True, notices=len(notices), menus=status.get("menus", 0) + len(new_m),
-                      message=f"확인 완료 · 새 일정 엑셀 {new_s}개 · 새 공지 엑셀 {new_x}개 · 새 식단표 {len(new_m)}장" + (f" · 새 공지 메일 {new_n}건" if new_n else ""))
+                      message=f"확인 완료 · [TV] 메일 {tagged}통 · 새 일정 엑셀 {new_s}개 · 새 공지 엑셀 {new_x}개 · 새 식단표 {len(new_m)}장" + (f" · 새 공지 메일 {new_n}건" if new_n else ""))
         return dict(status)
 
 
