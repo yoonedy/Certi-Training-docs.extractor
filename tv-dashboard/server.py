@@ -1002,6 +1002,19 @@ class Handler(SimpleHTTPRequestHandler):
                                    "memo": stamp(team_memo_path()),
                                    "notices": stamp(MAIL_STORE) + stamp(newest_match((cfg.get("notices_excel") or {}).get("path", "{source}/사내소식*.xls*"))),
                                    "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
+        if p in ("/", "/index.html"):
+            # 화면 파일 주소 뒤에 ?v=(파일 고친 시각)을 붙여 줌 → 파일을 덮어쓰면 TV가 옛 것 대신 새 파일을 받음
+            html = (STATIC / "index.html").read_text(encoding="utf-8")
+            def ver(m):
+                f = STATIC / m.group(2)
+                return f'{m.group(1)}="{m.group(2)}?v={int(f.stat().st_mtime) if f.is_file() else 0}"'
+            body = re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', ver, html).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if p in ("/edit", "/edit/"):
             return self.send_file(STATIC / "edit.html")
         if p.startswith("/api/edit/"):
