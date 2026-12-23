@@ -3,6 +3,12 @@ REM Started by Windows Task Scheduler when the PC turns on (no login needed).
 REM Runs only the dashboard server (no window). Messages go to logs\server.log.
 REM If the server ever stops (error, crash), it is started again within a minute.
 cd /d "%~dp0"
+REM The scheduled task itself ends right away (Windows stops tasks that run longer than 3 days);
+REM the server loop below keeps running on its own.
+if /i "%~1"=="loop" goto main
+start "TV server boot" /b cmd /c ""%~f0" loop"
+exit /b 0
+:main
 set "PY=python"
 if exist "%~dp0python\python.exe" set "PY=%~dp0python\python.exe"
 if not exist "%~dp0logs" mkdir "%~dp0logs"
