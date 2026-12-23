@@ -64,7 +64,8 @@ TV PC에 인터넷·OneDrive가 없으면 자료를 직접 넣어 주는 방식�
   - 제목 `[TV일정] 파일이름` → 첨부된 일정 엑셀을 `sourceData/Project Schedule/`에 그 이름으로 저장 (더 새 메일일 때만, 파일 시각 = 메일 받은 시각).
     가장 최근 엑셀이 화면에 쓰이고, `/edit`의 schedule.json보다 새 엑셀이 오면 엑셀이 우선.
     보내는 쪽은 **내 업무 PC**의 `work_pc/install_send_task.bat` (관리자 아님, 한 번 실행): 받는 주소를 묻고 → 한 번 테스트로 보내고 →
-    1시간마다 `\\kr-s-0000006\PTUA\Dashboard_Project Schedule`의 가장 최근 엑셀이 바뀌었을 때만 Outlook으로 보냄 (기록 `work_pc/send_log.txt`)
+    매달 30일 16:00에 `\\kr-s-0000006\PTUA\Dashboard_Project Schedule`의 가장 최근 엑셀이 바뀌었으면 Outlook으로 보냄
+    (그 시각에 PC가 꺼져 있으면 다음 로그인 때. 2월과 급할 때는 `work_pc/send_now.bat` 더블클릭. 기록 `work_pc/send_log.txt`)
 - TV 화면은 1분마다 `/api/version`을 물어보고 바뀐 것(일정·메모·공지·식단)만 다시 읽음.
 
 ## 엑셀 연동

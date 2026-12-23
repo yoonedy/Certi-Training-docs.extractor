@@ -1,5 +1,6 @@
 ﻿# Runs on MY work PC (the one with Outlook and access to the company file server).
-# Every hour: if the newest schedule Excel in the shared folder changed, mail it with Outlook
+# Once a month (the 30th, see install_send_task.bat) or by send_now.bat: if the newest schedule
+# Excel in the shared folder changed (send_now: always), mail it with Outlook
 # to the dashboard mailbox, subject "[TV일정] <file name>". The dashboard server reads that mail
 # and shows the new schedule. Nothing is sent when the file did not change.
 param([switch]$Force)
