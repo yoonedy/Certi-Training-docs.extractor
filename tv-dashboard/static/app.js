@@ -237,7 +237,7 @@
   // ── 자동차: 천안(사무소) → 현장 → 천안 → 다음 현장 → 천안 … 을 반복 (도 경계선을 따라 달림)
   //    현장 = 지금 지도에 핀이 있는 곳. 프로젝트가 끝나 핀이 없어지면 다음 출발부터 빠지고, 새 핀은 저절로 들어감
   //    핀이 하나도 없으면 예전처럼 해안선을 따라 돎
-  const CAR_SPEED = 34;      // px/s (천천히)
+  const CAR_SPEED = 24;      // px/s (천천히 · 34에서 더 느리게)
   const CAR_PAUSE = 1;       // 현장·사무소에 도착하면 멈추는 시간(초)
   const CAR_SIDE = 40;       // 핀을 가리지 않게 핀 왼쪽에 섬
   let carStops = [], carNext = 0, carAtHome = true, carLeg = null, carPos = null, carWait = 0, roadGraph = null;
@@ -420,7 +420,7 @@
     if (dirX < -0.3) carFace = -1; else if (dirX > 0.3) carFace = 1;
     carScaleX += Math.max(-dt / 0.15, Math.min(dt / 0.15, carFace - carScaleX));
     const sx = Math.abs(carScaleX) < 0.05 ? 0.05 * Math.sign(carFace) : carScaleX;
-    carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.63)`);   // 2/3 크기
+    carEl.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sx.toFixed(3)},1) scale(.79)`);   // 기존(.95)과 2/3 크기(.63)의 중간
     spin = (spin + (step / 6.5) * 180 / Math.PI) % 360;
     carEl.querySelectorAll(".wheel").forEach((w, i) => w.setAttribute("transform", `translate(${i ? 54 : 16},40) rotate(${spin.toFixed(1)})`));
   }

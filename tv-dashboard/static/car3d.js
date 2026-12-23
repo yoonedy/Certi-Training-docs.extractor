@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 const SIZE = 190;            // 캔버스 크기(지도 좌표 px)
-const UNITS = 69;            // 캔버스 반폭에 들어가는 3D 길이 (차 길이 30) · 클수록 차가 작게 보임 (46 → 69: 2/3 크기)
+const UNITS = 55;            // 캔버스 반폭에 들어가는 3D 길이 (차 길이 30) · 클수록 차가 작게 보임 (46=기존, 69=2/3, 55=그 중간)
 const ELEV = 52 * Math.PI / 180; // 내려다보는 각도
 
 const canvas = document.createElement("canvas");
