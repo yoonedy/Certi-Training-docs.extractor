@@ -891,7 +891,7 @@
     const red = byList.some((o) => o.level === "extreme"); // 부하가 있으면 팝업 윗줄·꼬리표도 빨강
     el.innerHTML = `<div class="dp-card ov-card" style="${red ? "--cat:#a8191b;--cat-soft:#fbe9e9" : "--cat:#e07b12;--cat-soft:#fef1e2"}">
         <button class="dp-close" aria-label="닫기">✕</button>
-        <div class="dp-top"><span class="dp-badge">인력 겹침</span><span class="dp-no">KR-${esc(r.no)}</span></div>
+        <div class="dp-top"><span class="dp-badge">${red ? "부하" : "주의"}</span><span class="dp-no">KR-${esc(r.no)}</span></div>
         <h2>${esc(displayName(r))}</h2>
         <div class="dp-full">현장작업 ${ymd(ph.s)} ~ ${ymd(ph.e)} 동안 담당 엔지니어가 다른 현장과 겹쳐요</div>
         <div class="ov-list">${byList.map((o) => `
