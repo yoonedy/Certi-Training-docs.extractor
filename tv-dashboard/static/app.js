@@ -947,12 +947,13 @@
         <span>PM ${esc(r.pm)}${r.eng.length ? " · " + r.eng.map(esc).join(", ") : ""} · ~${yymmdd(r.st.end)}</span></div>`).join("")}</div></div>`;
   }
 
-  // 일정이 언제 기준인지 (7일 넘게 안 바뀌면 주황색)
+  // 일정이 언제 기준인지 (schedule_old_days 넘게 안 바뀌면 주황색; 일정은 15일마다 보냄)
   function updStamp(updated, t) {
     const d = updated ? new Date(String(updated).replace(" ", "T")) : null;
     if (!d || isNaN(d)) return "";
-    const old = daysTo(d, t) > 7;
-    return `<div class="b-upd${old ? " old" : ""}"><span>일정 업데이트</span><b>${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</b>${old ? "<small>7일 넘게 안 바뀜</small>" : ""}</div>`;
+    const lim = CFG.schedule_old_days ?? 17;
+    const old = daysTo(d, t) > lim;
+    return `<div class="b-upd${old ? " old" : ""}"><span>일정 업데이트</span><b>${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</b>${old ? `<small>${lim}일 넘게 안 바뀜</small>` : ""}</div>`;
   }
 
   function renderBoardPage() {

@@ -939,7 +939,7 @@ class Handler(SimpleHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         p = url.path
         if p == "/api/config":
-            keys = ("rotation_seconds", "board_page_seconds", "board_scroll", "touch_hold_seconds", "refresh_minutes", "notices_refresh_hours", "imminent_days", "load_high",
+            keys = ("rotation_seconds", "board_page_seconds", "board_scroll", "touch_hold_seconds", "refresh_minutes", "notices_refresh_hours", "imminent_days", "schedule_old_days", "load_high",
                     "load_extreme", "sites", "aliases", "weather")
             out = {k: cfg.get(k) for k in keys}
             out["internet"] = cfg.get("internet", True) is not False

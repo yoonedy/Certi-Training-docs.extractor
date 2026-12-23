@@ -38,6 +38,7 @@
   "mail_check_minutes": 30,
 
   "imminent_days": 14,
+  "schedule_old_days": 17,
   "load_high": 2,
   "load_extreme": 3,
 
