@@ -59,6 +59,7 @@
     { id: "page-map", title: "KR AUEN PROJECT OVERVIEW" },
     { id: "page-board", title: "KR AUEN PROJECT SCHEDULE" },
     { id: "page-info", title: "KR AUEN NEWS & LIFE" },
+    { id: "page-events", title: "KR AUEN TEAM EVENTS", disabled: true }, // 입력 화면에 행사가 있을 때만
   ];
   let pageIdx = 0, pageTimer = null;
 
@@ -1125,9 +1126,71 @@
     renderNotice();
   }
 
+  // 사내 행사 (입력 화면 '사내 행사' 탭) — 사내 공지 칸 맨 위 + 당일에는 하단 바에 한 줄
+  const EV_KIND = { welcome: "환영", farewell: "송별회", dinner: "회식", birthday: "생일", etc: "행사" };
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  let events = [], evToday = "", evIdx = 0, started = false;
+  async function loadEvents() {
+    try { const d = await getJSON("/api/events"); events = d.items || []; evToday = d.today; } catch (e) { /* 그대로 둠 */ }
+    renderEventsPage(); renderEventBar();
+  }
+  const evLive = () => events.filter((e) => (e.end || e.date) >= evToday);
+  const evNow = (e) => e.date <= evToday && (e.end || e.date) >= evToday;
+  function evWhen(e) {
+    const a = new Date(e.date + "T00:00:00"), b = new Date(evToday + "T00:00:00");
+    const dd = Math.round((a - b) / 86400000);
+    return evNow(e) ? (e.end && e.date < evToday ? "진행 중" : "오늘") : dd === 1 ? "내일" : `D-${dd}`;
+  }
+  function evCard(e) {
+    const d = new Date(e.date + "T00:00:00"), now = evNow(e);
+    const meta = [e.time, e.place].filter(Boolean).join(" · ");
+    return `<div class="ev ${e.kind}${now ? " now" : ""}">
+      <div class="ev-d"><b>${d.getMonth() + 1}.${d.getDate()}</b><span>${WD[d.getDay()]}</span></div>
+      <div class="ev-b"><div class="ev-t"><span class="ev-k">${EV_KIND[e.kind] || "행사"}</span><span class="ev-n">${esc(e.title)}</span></div>
+        ${meta || e.memo ? `<div class="ev-m">${meta ? `<span>${esc(meta)}</span>` : ""}${e.memo ? `<em>${esc(e.memo)}</em>` : ""}</div>` : ""}</div>
+      <div class="ev-w">${evWhen(e)}</div></div>`;
+  }
+  // 메모를 '·'로 나눠 한 사람(항목)씩 크게. "장은별 과장님 (DSC Engineer)" → 이름 / 직무
+  function evPeople(memo) {
+    return memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => {
+      const m = t.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+      return `<div class="evp"><b>${esc(m ? m[1] : t)}</b>${m ? `<span>${esc(m[2])}</span>` : ""}</div>`;
+    }).join("");
+  }
+  function renderEventsPage() {
+    const L = evLive(), el = $("page-events");
+    const page = PAGES.find((p) => p.id === "page-events"), was = page.disabled;
+    page.disabled = !L.length;
+    if (!L.length) { el.innerHTML = ""; }
+    else {
+      const h = L[0], d = new Date(h.date + "T00:00:00");
+      const end = h.end ? new Date(h.end + "T00:00:00") : null;
+      const when = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})` + (end ? ` ~ ${end.getMonth() + 1}월 ${end.getDate()}일 (${WD[end.getDay()]})` : "");
+      const meta = [when, h.time, h.place].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+      const rest = L.slice(1, 6);
+      el.classList.toggle("solo", !rest.length);
+      el.innerHTML = `<article class="evh ${h.kind}">
+          <div class="evh-top"><span class="evh-k">${EV_KIND[h.kind] || "행사"}</span><span class="evh-w">${evWhen(h)}</span></div>
+          <h2 class="evh-t">${esc(h.title)}</h2>
+          <div class="evh-meta">${meta}</div>
+          ${h.memo ? `<div class="evh-people">${evPeople(h.memo)}</div>` : ""}
+        </article>
+        ${rest.length ? `<article class="panel evs"><header><h3>다가오는 행사</h3><span class="count">${rest.length}건</span></header>
+          <div class="evs-list">${rest.map(evCard).join("")}</div></article>` : ""}`;
+    }
+    if (started && was !== page.disabled) showPage(pageIdx); // 행사가 생기거나 다 지나가면 페이지 순서를 다시
+  }
+  function renderEventBar() {
+    const el = $("bb-event"), L = evLive().filter(evNow);
+    if (!L.length) { el.hidden = true; return; }
+    const e = L[evIdx % L.length];
+    el.hidden = false; el.className = "bb-event " + e.kind;
+    el.innerHTML = `<b>${evNow(e) && e.date === evToday ? "오늘" : EV_KIND[e.kind] || "행사"}</b><span>${esc(e.title)}${e.time ? " · " + esc(e.time) : ""}${e.place ? " · " + esc(e.place) : ""}</span>`;
+  }
+
   function renderNotice() {
     const el = $("notice-body");
-    const memo = teamMemo ? `<div class="team-memo"><b>팀 메모</b><p>${esc(teamMemo).replace(/\n/g, "<br>")}</p></div>` : "";
+    const memo = (teamMemo ? `<div class="team-memo"><b>팀 메모</b><p>${esc(teamMemo).replace(/\n/g, "<br>")}</p></div>` : "");
     $("notice-count").textContent = notices.length ? `최근 ${notices.length}건` : "";
     if (!notices.length) { el.innerHTML = memo + emptyHTML("전체공지", noticeError || "새 전체공지 메일이 오면 여기에 모여서 표시돼요"); return; }
     const n = notices[noticeIdx];
@@ -1425,14 +1488,14 @@
     setInterval(tickClock, 10000);
 
     const refresh = () => {
-      loadSchedule(); loadMemo(); loadMenu(); loadToday();
+      loadSchedule(); loadMemo(); loadMenu(); loadToday(); loadEvents(); // 날짜가 바뀌면 지난 행사가 빠지도록
       if (OFFLINE) return;
       loadWeather(); loadStocks(); loadNews("abb", "abb-news", 8); loadEconomy();
     };
     refresh();
     setInterval(refresh, (CFG.refresh_minutes || 5) * 60000);
     // 사내 이메일 공지는 따로 notices_refresh_hours(기본 6시간)마다
-    loadNotices(); loadTeamMemo();
+    loadNotices(); loadTeamMemo(); await loadEvents();
     setInterval(loadNotices, (CFG.notices_refresh_hours || 6) * 3600000);
     // 1분마다 바뀐 게 있는지만 물어보고, 바뀐 것만 다시 읽음 (입력 화면에서 저장하면 1분 안에 TV에 반영)
     let ver = null;
@@ -1442,6 +1505,7 @@
         if (ver) {
           if (v.schedule !== ver.schedule) loadSchedule();
           if (v.memo !== ver.memo) loadTeamMemo();
+          if (v.events !== ver.events) loadEvents();
           if (v.notices !== ver.notices) loadNotices();
           if (v.menu !== ver.menu) loadMenu();
         }
@@ -1449,6 +1513,7 @@
       } catch (e) { /* 다음 번에 */ }
     }, 60000);
     setInterval(() => {
+      evIdx++; renderEventBar();
       if (notices.length > 1) { noticeIdx = (noticeIdx + 1) % Math.min(notices.length, 6); renderNotice(); }
       const tick = OFFLINE ? notices.length : econ.length;
       if (tick > 1) { econIdx = (econIdx + 1) % tick; renderEconomy(); }
@@ -1459,6 +1524,7 @@
     setInterval(() => { if (new Date().getHours() === 4 && performance.now() > 3600000) location.reload(); }, 600000);
 
     const fixedPage = parseInt(params.get("page"), 10);
+    started = true;
     showPage(fixedPage ? fixedPage - 1 : 0);
   }
 

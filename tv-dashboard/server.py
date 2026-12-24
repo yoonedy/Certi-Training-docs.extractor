@@ -100,6 +100,48 @@ def team_memo_path():
     return (SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "팀메모.txt"
 
 
+# 사내 행사 (환영회·송별회 등) — 입력 화면에서 직접 넣음. 날짜가 지나면 TV에서 저절로 빠짐
+EVENT_KINDS = ("welcome", "farewell", "dinner", "birthday", "etc")
+
+
+def events_path():
+    return (SOURCE_DIR or find_source_dir("~/Desktop/sourceData")) / "사내행사.json"
+
+
+def load_events():
+    f = events_path()
+    try:
+        items = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else []
+    except Exception:
+        items = []
+    return [e for e in items if isinstance(e, dict)]
+
+
+def clean_event(e):
+    date = str(e.get("date") or "")[:10]
+    try:
+        dt.date.fromisoformat(date)
+    except ValueError:
+        return None
+    title = str(e.get("title") or "").strip()[:60]
+    if not title:
+        return None
+    time = str(e.get("time") or "").strip()[:5]
+    end = str(e.get("end") or "")[:10]
+    try:
+        end = end if end > date and dt.date.fromisoformat(end) else ""
+    except ValueError:
+        end = ""
+    return {"end": end, "kind": e.get("kind") if e.get("kind") in EVENT_KINDS else "etc", "title": title, "date": date,
+            "time": time if re.fullmatch(r"\d{2}:\d{2}", time) else "",
+            "place": str(e.get("place") or "").strip()[:40], "memo": str(e.get("memo") or "").strip()[:120]}
+
+
+def upcoming_events():
+    today = dt.date.today().isoformat()
+    return sorted((e for e in load_events() if (e.get("end") or e.get("date", "")) >= today), key=lambda e: (e["date"], e.get("time") or "99"))
+
+
 def load_config():
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     global SOURCE_DIR, SCHEDULE_DIR, NOTICES_DIR
@@ -995,8 +1037,10 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/api/teammemo":
             f = team_memo_path()
             return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+        if p == "/api/events":
+            return self.send_json({"today": dt.date.today().isoformat(), "items": upcoming_events()})
         if p == "/api/version":  # TV 화면이 1분마다 물어봄 → 바뀐 것만 다시 읽음
-            return self.send_json({"schedule": max(stamp(schedule_json()), stamp(schedule_excel(cfg))),
+            return self.send_json({"events": stamp(events_path()), "schedule": max(stamp(schedule_json()), stamp(schedule_excel(cfg))),
                                    "memo": stamp(team_memo_path()),
                                    "notices": stamp(MAIL_STORE) + stamp(newest_match((cfg.get("notices_excel") or {}).get("path", "{source}/사내소식*.xls*"))),
                                    "menu": stamp(resolve(cfg["menu_weekly_dir"]))})
@@ -1104,6 +1148,15 @@ def _edit_api(self, method, name, cfg):
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(str(self.read_body().get("text") or "").strip(), encoding="utf-8")
         return self.send_json({"text": f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""})
+    if name == "events":
+        if method == "POST":
+            items = [c for c in (clean_event(e) for e in (self.read_body().get("items") or []) if isinstance(e, dict)) if c]
+            cut = (dt.date.today() - dt.timedelta(days=7)).isoformat()  # 일주일 넘게 지난 행사는 정리
+            items = sorted((e for e in items if (e["end"] or e["date"]) >= cut), key=lambda e: (e["date"], e["time"] or "99"))[:50]
+            f = events_path()
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+        return self.send_json({"today": dt.date.today().isoformat(), "items": load_events()})
     if name == "mail" and method == "GET":
         return self.send_json({"user": sec.get("gmail_user", ""), "has_password": bool(sec.get("gmail_app_password")),
                                "status": mailbox_mod().status})

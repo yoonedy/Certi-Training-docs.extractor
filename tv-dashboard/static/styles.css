@@ -347,6 +347,56 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .team-memo p { font-size: 20px; font-weight: 700; line-height: 1.45; color: #3a2c00; display: -webkit-box; -webkit-line-clamp: 3;
   -webkit-box-orient: vertical; overflow: hidden; }
 
+/* ───────── 4. 사내 행사 — 가장 가까운 행사를 크게, 나머지는 오른쪽 목록 ───────── */
+#page-events { display: grid; grid-template-columns: 1.55fr 1fr; gap: 24px; padding: 28px 48px 80px; background: #eef2f6; }
+#page-events.solo { grid-template-columns: 1fr; }
+.evh { --k: #2f6fd8; --kb: #eef4fd; position: relative; min-height: 0; overflow: hidden; border-radius: 20px; background: #fff;
+  padding: 64px 80px; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 1px 3px rgba(20,30,50,.06); }
+.evh.welcome { --k: #14945a; --kb: #e9f7f0; } .evh.farewell { --k: #7445d0; --kb: #f2edfc; }
+.evh.dinner { --k: #db6d00; --kb: #fdf1e4; } .evh.birthday { --k: #d93a72; --kb: #fdedf3; }
+.evh::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 10px; background: var(--k); }
+.evh::after { content: ""; position: absolute; right: -160px; bottom: -220px; width: 620px; height: 620px; border-radius: 50%; background: var(--kb); }
+.evh > * { position: relative; z-index: 1; }
+.evh-top { display: flex; align-items: center; gap: 16px; }
+.evh-k { background: var(--k); color: #fff; font-size: 24px; font-weight: 800; padding: 6px 18px; border-radius: 8px; }
+.evh-w { color: var(--k); font-size: 26px; font-weight: 800; }
+.evh-t { margin-top: 34px; font-size: 84px; font-weight: 800; line-height: 1.18; letter-spacing: -.02em; color: var(--ink); word-break: keep-all; }
+.evh-meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 0; font-size: 30px; font-weight: 600; color: var(--ink-2); }
+.evh-meta span + span::before { content: "·"; margin: 0 16px; color: #c3c8d2; }
+.evh-people { margin-top: 64px; display: flex; flex-wrap: wrap; gap: 24px; }
+.evp { background: #fff; border: 2px solid var(--kb); border-left: 8px solid var(--k); border-radius: 16px; padding: 28px 40px; min-width: 340px;
+  box-shadow: 0 6px 20px rgba(20,30,50,.06); }
+.evp b { display: block; font-size: 50px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+.evp span { display: block; margin-top: 8px; font-size: 27px; font-weight: 700; color: var(--k); }
+.evs { min-height: 0; }
+.evs-list { flex: 1; min-height: 0; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+.evs .ev-n { font-size: 22px; }
+.evs .ev-m { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.evs .ev-m span { display: block; }
+.ev { --k: #2f6fd8; --kb: #eef4fd; display: flex; align-items: center; gap: 14px; background: var(--kb); border-radius: 12px; padding: 10px 16px 10px 10px; }
+.ev.welcome { --k: #14945a; --kb: #e9f7f0; } .ev.farewell { --k: #7445d0; --kb: #f2edfc; }
+.ev.dinner { --k: #db6d00; --kb: #fdf1e4; } .ev.birthday { --k: #d93a72; --kb: #fdedf3; }
+.ev-d { flex: none; width: 62px; height: 62px; border-radius: 10px; background: #fff; display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.ev-d b { font-size: 22px; font-weight: 800; color: var(--k); letter-spacing: -.02em; }
+.ev-d span { font-size: 13px; font-weight: 700; color: var(--ink-3); margin-top: 3px; }
+.ev-b { flex: 1; min-width: 0; }
+.ev-t { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ev-k { flex: none; font-size: 13px; font-weight: 800; color: #fff; background: var(--k); padding: 2px 9px; border-radius: 5px; }
+.ev-n { font-size: 21px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-m { margin-top: 4px; font-size: 16px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-m span { font-weight: 700; margin-right: 10px; }
+.ev-m em { font-style: normal; }
+.ev-w { flex: none; font-size: 16px; font-weight: 800; color: var(--k); }
+.ev.now { background: var(--k); }
+.ev.now .ev-n, .ev.now .ev-m, .ev.now .ev-w { color: #fff; }
+.ev.now .ev-k { background: #fff; color: var(--k); }
+/* 행사 당일: 하단 바 왼쪽에 한 줄 */
+.bb-event { flex: none; max-width: 760px; display: flex; align-items: center; gap: 10px; background: #14945a; border-radius: 8px; padding: 5px 14px 5px 6px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; animation: fadein .6s ease; }
+.bb-event.farewell { background: #7445d0; } .bb-event.dinner { background: #db6d00; } .bb-event.birthday { background: #d93a72; } .bb-event.etc { background: #2f6fd8; }
+.bb-event b { flex: none; background: #fff; color: #1c2230; font-size: 13px; font-weight: 800; padding: 2px 8px; border-radius: 5px; }
+.bb-event span { overflow: hidden; text-overflow: ellipsis; }
+.bb-event[hidden] { display: none; }
+
 /* 인력 부하 이름이 한 달에 여러 명이면 위아래로 쌓고 줄 높이를 늘림 (겹치지 않게) */
 .b-load { height: auto; min-height: 40px; }
 .b-load .b-cell { flex-direction: column; gap: 3px; padding: 4px 0; }
