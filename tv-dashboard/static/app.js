@@ -1150,13 +1150,21 @@
         ${meta || e.memo ? `<div class="ev-m">${meta ? `<span>${esc(meta)}</span>` : ""}${e.memo ? `<em>${esc(e.memo)}</em>` : ""}</div>` : ""}</div>
       <div class="ev-w">${evWhen(e)}</div></div>`;
   }
-  // 메모를 '·'로 나눠 한 사람(항목)씩 크게. "장은별 과장님 (DSC Engineer)" → 이름 / 직무
+  // 메모를 '·'로 나눠 한 사람(항목)씩. "장은별 과장님 (Project Lead Engineer)" → 이름 / 직무
   function evPeople(memo) {
     return memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => {
-      const m = t.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
-      return `<div class="evp"><b>${esc(m ? m[1] : t)}</b>${m ? `<span>${esc(m[2])}</span>` : ""}</div>`;
+      const m = t.match(/^(.*?)\s*\((.*)\)\s*$/);
+      const name = m ? m[1] : t;
+      return `<div class="evp"><i>${esc(name.trim().charAt(0))}</i><div><b>${esc(name)}</b>${m ? `<span>${esc(m[2])}</span>` : ""}</div></div>`;
     }).join("");
   }
+  const EV_HELLO = { welcome: "Welcome aboard!", farewell: "Thank you & Farewell", dinner: "Team Dinner", birthday: "Happy Birthday", etc: "Team Event" };
+  const ICON = {
+    cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+    flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  };
   function renderEventsPage() {
     const L = evLive(), el = $("page-events");
     const page = PAGES.find((p) => p.id === "page-events"), was = page.disabled;
@@ -1166,14 +1174,20 @@
       const h = L[0], d = new Date(h.date + "T00:00:00");
       const end = h.end ? new Date(h.end + "T00:00:00") : null;
       const when = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})` + (end ? ` ~ ${end.getMonth() + 1}월 ${end.getDate()}일 (${WD[end.getDay()]})` : "");
-      const meta = [when, h.time, h.place].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+      const info = [["cal", when], ["clock", h.time], ["pin", h.place]].filter((x) => x[1])
+        .map(([k, t]) => `<div class="evh-i">${ICON[k]}<span>${esc(t)}</span></div>`).join("");
       const rest = L.slice(1, 6);
       el.classList.toggle("solo", !rest.length);
       el.innerHTML = `<article class="evh ${h.kind}">
-          <div class="evh-top"><span class="evh-k">${EV_KIND[h.kind] || "행사"}</span><span class="evh-w">${evWhen(h)}</span></div>
-          <h2 class="evh-t">${esc(h.title)}</h2>
-          <div class="evh-meta">${meta}</div>
-          ${h.memo ? `<div class="evh-people">${evPeople(h.memo)}</div>` : ""}
+          <div class="evh-deco"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="arc"></i></div>
+          <div class="evh-top"><span class="evh-brand">ABB KOREA · AUEN</span><span class="evh-k">${EV_KIND[h.kind] || "행사"}</span></div>
+          <div class="evh-main">
+            <div class="evh-hello">${EV_HELLO[h.kind] || EV_HELLO.etc}</div>
+            <h2 class="evh-t">${esc(h.title)}</h2>
+            ${!h.memo ? "" : ["welcome", "farewell", "birthday"].includes(h.kind) ? `<div class="evh-people">${evPeople(h.memo)}</div>` // 사람이 주인공인 행사만 사람 카드
+              : `<p class="evh-note">${esc(h.memo)}</p>`}
+          </div>
+          <div class="evh-foot">${info}<div class="evh-i dday">${ICON.flag}<span>${evWhen(h)}</span></div></div>
         </article>
         ${rest.length ? `<article class="panel evs"><header><h3>다가오는 행사</h3><span class="count">${rest.length}건</span></header>
           <div class="evs-list">${rest.map(evCard).join("")}</div></article>` : ""}`;

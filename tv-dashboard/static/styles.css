@@ -348,28 +348,49 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
   -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ───────── 4. 사내 행사 — 가장 가까운 행사를 크게, 나머지는 오른쪽 목록 ───────── */
-#page-events { display: grid; grid-template-columns: 1.55fr 1fr; gap: 24px; padding: 28px 48px 80px; background: #eef2f6; }
+#page-events { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; padding: 28px 48px 80px; background: #eef2f6; }
 #page-events.solo { grid-template-columns: 1fr; }
-.evh { --k: #2f6fd8; --kb: #eef4fd; position: relative; min-height: 0; overflow: hidden; border-radius: 20px; background: #fff;
-  padding: 64px 80px; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 1px 3px rgba(20,30,50,.06); }
-.evh.welcome { --k: #14945a; --kb: #e9f7f0; } .evh.farewell { --k: #7445d0; --kb: #f2edfc; }
-.evh.dinner { --k: #db6d00; --kb: #fdf1e4; } .evh.birthday { --k: #d93a72; --kb: #fdedf3; }
-.evh::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 10px; background: var(--k); }
-.evh::after { content: ""; position: absolute; right: -160px; bottom: -220px; width: 620px; height: 620px; border-radius: 50%; background: var(--kb); }
-.evh > * { position: relative; z-index: 1; }
-.evh-top { display: flex; align-items: center; gap: 16px; }
-.evh-k { background: var(--k); color: #fff; font-size: 24px; font-weight: 800; padding: 6px 18px; border-radius: 8px; }
-.evh-w { color: var(--k); font-size: 26px; font-weight: 800; }
-.evh-t { margin-top: 34px; font-size: 84px; font-weight: 800; line-height: 1.18; letter-spacing: -.02em; color: var(--ink); word-break: keep-all; }
-.evh-meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 0; font-size: 30px; font-weight: 600; color: var(--ink-2); }
-.evh-meta span + span::before { content: "·"; margin: 0 16px; color: #c3c8d2; }
-.evh-people { margin-top: 64px; display: flex; flex-wrap: wrap; gap: 24px; }
-.evp { background: #fff; border: 2px solid var(--kb); border-left: 8px solid var(--k); border-radius: 16px; padding: 28px 40px; min-width: 340px;
-  box-shadow: 0 6px 20px rgba(20,30,50,.06); }
-.evp b { display: block; font-size: 50px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
-.evp span { display: block; margin-top: 8px; font-size: 27px; font-weight: 700; color: var(--k); }
+.evh { --k: #2f6fd8; --k2: #8fb4ff; --kb: #eef4fd; position: relative; min-height: 0; overflow: hidden; border-radius: 22px; background: #fff;
+  padding: 52px 72px 0; display: flex; flex-direction: column; box-shadow: 0 6px 18px rgba(30, 35, 50, .05); border: 1.5px solid #dfe4ec; }
+.evh.welcome { --k: #0f8a5f; --k2: #6fd6a8; --kb: #e6f6ef; } .evh.farewell { --k: #6a3fd0; --k2: #b9a1ff; --kb: #f1ecfd; }
+.evh.dinner { --k: #d46400; --k2: #ffc27a; --kb: #fdf1e4; } .evh.birthday { --k: #d0336b; --k2: #ff9dbf; --kb: #fdedf3; }
+.evh > *:not(.evh-deco) { position: relative; z-index: 1; }
+/* 오른쪽 장식: 부드러운 구슬 · 얇은 곡선 */
+.evh-deco { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.evh-deco i { position: absolute; border-radius: 50%; }
+.evh-deco .o1 { width: 560px; height: 560px; right: -120px; top: 40px;
+  background: radial-gradient(circle at 32% 28%, #fff 0, var(--kb) 26%, var(--k2) 70%, var(--k) 100%); opacity: .55; filter: blur(.5px); }
+.evh-deco .o2 { width: 190px; height: 190px; right: 380px; top: 420px; background: radial-gradient(circle at 35% 30%, #fff 0, var(--k2) 75%); opacity: .45; }
+.evh-deco .o3 { width: 70px; height: 70px; right: 90px; top: 590px; background: radial-gradient(circle at 35% 30%, #fff 0, var(--k2) 80%); opacity: .6; }
+.evh-deco .arc { width: 1300px; height: 1300px; right: -700px; top: -620px; border: 2px solid var(--k2); opacity: .35; }
+#page-events:not(.solo) .evh-deco .o1 { right: -260px; top: 120px; opacity: .4; }
+#page-events:not(.solo) .evh-deco .o2 { right: 120px; top: 600px; }
+#page-events:not(.solo) .evh-deco .o3 { right: 60px; top: 160px; }
+#page-events.solo .evh-deco .o1 { width: 680px; height: 680px; right: 40px; top: 70px; }
+#page-events.solo .evh-deco .o2 { right: 660px; top: 560px; }
+.evh-top { display: flex; align-items: center; gap: 18px; }
+.evh-brand { font-size: 17px; font-weight: 800; letter-spacing: .2em; color: var(--ink-3); }
+.evh-k { font-size: 17px; font-weight: 800; color: var(--k); border: 1.5px solid var(--k); padding: 3px 14px; border-radius: 30px; }
+.evh-main { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 1200px; }
+.evh-hello { font-size: 46px; font-weight: 500; color: var(--ink-2); letter-spacing: -.01em; }
+.evh-t { margin-top: 10px; font-size: 80px; font-weight: 800; line-height: 1.2; letter-spacing: -.03em; color: var(--k); word-break: keep-all; }
+.evh-people { margin-top: 56px; display: flex; flex-wrap: wrap; gap: 22px; }
+.evh-note { margin-top: 40px; font-size: 32px; font-weight: 600; color: var(--ink-2); padding-left: 22px; border-left: 5px solid var(--k2); }
+.evp { display: flex; align-items: center; gap: 22px; background: rgba(255,255,255,.88); border: 1.5px solid #e6e9ef; border-radius: 18px;
+  padding: 22px 34px 22px 22px; box-shadow: 0 10px 30px rgba(20,30,50,.07); }
+.evp i { flex: none; width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+  font-size: 34px; font-weight: 800; color: #fff; background: linear-gradient(140deg, var(--k2), var(--k)); }
+.evp b { display: block; font-size: 40px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+.evp span { display: block; margin-top: 4px; font-size: 22px; font-weight: 600; color: var(--ink-3); }
+.evh-foot { flex: none; display: flex; align-items: center; border-top: 1.5px solid #e6e9ef; margin: 0 -72px; padding: 0 72px; height: 92px; background: rgba(255,255,255,.75); }
+.evh-i { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; color: var(--ink-2); padding-right: 34px; margin-right: 34px; border-right: 1.5px solid #e1e5ec; }
+.evh-i:last-child, .evh-i:nth-last-child(2) { border-right: 0; }
+.evh-i svg { width: 26px; height: 26px; fill: none; stroke: var(--k); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.evh-i.dday { margin-left: auto; margin-right: 0; padding-right: 0; border: 0; color: var(--k); font-weight: 800; font-size: 26px; }
 .evs { min-height: 0; }
 .evs-list { flex: 1; min-height: 0; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+.evs .ev { background: #fff; border: 1.5px solid #e6e9ef; padding: 14px 18px 14px 14px; }
+.evs .ev-d { background: var(--kb); }
 .evs .ev-n { font-size: 22px; }
 .evs .ev-m { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .evs .ev-m span { display: block; }
