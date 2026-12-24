@@ -388,6 +388,10 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .evh-i svg { width: 26px; height: 26px; fill: none; stroke: var(--k); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .evh-i.dday { margin-left: auto; margin-right: 0; padding-right: 0; border: 0; color: var(--k); font-weight: 800; font-size: 26px; }
 .evh-eyebrow { display: none; }
+.evh-dots { position: absolute; right: 72px; top: 60px; display: flex; gap: 10px; }
+.evh-dots i { width: 12px; height: 12px; border-radius: 6px; background: #d6dbe3; }
+.evh-dots i.on { width: 36px; background: var(--k); }
+#page-events.cine .evh-dots i { background: rgba(255,255,255,.2); } #page-events.cine .evh-dots i.on { background: var(--k2); }
 /* 어두운 디자인 (config "events_style": "dark") — 가운데 정렬, 큰 흰 제목, 포인트 색 한 가지 */
 #page-events.cine { background: #07080b; }
 #page-events.cine .evh { --k2: #ff6a3d; background: radial-gradient(1200px 520px at 50% 118%, color-mix(in srgb, var(--k) 55%, transparent), transparent 70%),

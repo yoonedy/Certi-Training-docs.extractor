@@ -76,6 +76,7 @@
     if (params.has("page")) return;
     clearTimeout(pageTimer);
     let secs = (CFG.rotation_seconds || [])[PAGES.indexOf(page)] || 40;
+    if (page.id === "page-events") { evHero = 0; renderEventsPage(); secs = Math.max(secs, evLive().length * 40); } // 행사마다 40초
     if (page.id === "page-board" && !boardScroll()) secs = Math.max(secs, boardPages() * (CFG.board_page_seconds || 15)); // 장 넘기기면 모든 장을 다 보여줌
     // 상세 팝업을 보고 있는 동안에는 다음 페이지로 넘기지 않고 기다림
     const go = () => ($("detail").classList.contains("open") ? (pageTimer = setTimeout(go, 3000)) : showPage(pageIdx + 1));
@@ -1129,7 +1130,7 @@
   // 사내 행사 (입력 화면 '사내 행사' 탭) — 사내 공지 칸 맨 위 + 당일에는 하단 바에 한 줄
   const EV_KIND = { welcome: "환영", farewell: "송별회", dinner: "회식", birthday: "생일", etc: "행사" };
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
-  let events = [], evToday = "", evIdx = 0, started = false;
+  let events = [], evToday = "", evIdx = 0, evHero = 0, started = false;
   async function loadEvents() {
     try { const d = await getJSON("/api/events"); events = d.items || []; evToday = d.today; } catch (e) { /* 그대로 둠 */ }
     renderEventsPage(); renderEventBar();
@@ -1171,13 +1172,12 @@
     page.disabled = !L.length;
     if (!L.length) { el.innerHTML = ""; }
     else {
-      const h = L[0], d = new Date(h.date + "T00:00:00");
+      const h = L[evHero % L.length], d = new Date(h.date + "T00:00:00");
       const end = h.end ? new Date(h.end + "T00:00:00") : null;
       const when = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})` + (end ? ` ~ ${end.getMonth() + 1}월 ${end.getDate()}일 (${WD[end.getDay()]})` : "");
       const info = [["cal", when], ["clock", h.time], ["pin", h.place]].filter((x) => x[1])
         .map(([k, t]) => `<div class="evh-i">${ICON[k]}<span>${esc(t)}</span></div>`).join("");
-      const rest = L.slice(1, 6);
-      el.classList.toggle("solo", !rest.length);
+      el.classList.add("solo");
       el.classList.toggle("cine", params.get("evstyle") === "dark" || CFG.events_style === "dark"); // 어두운 디자인
       el.innerHTML = `<article class="evh ${h.kind}">
           <div class="evh-deco"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="arc"></i></div>
@@ -1190,9 +1190,8 @@
               : `<p class="evh-note">${esc(h.memo)}</p>`}
           </div>
           <div class="evh-foot">${info}<div class="evh-i dday">${ICON.flag}<span>${evWhen(h)}</span></div></div>
-        </article>
-        ${rest.length ? `<article class="panel evs"><header><h3>다가오는 행사</h3><span class="count">${rest.length}건</span></header>
-          <div class="evs-list">${rest.map(evCard).join("")}</div></article>` : ""}`;
+          ${L.length > 1 ? `<div class="evh-dots">${L.map((_, k) => `<i class="${k === evHero % L.length ? "on" : ""}"></i>`).join("")}</div>` : ""}
+        </article>`;
     }
     if (started && was !== page.disabled) showPage(pageIdx); // 행사가 생기거나 다 지나가면 페이지 순서를 다시
   }
@@ -1530,6 +1529,7 @@
     }, 60000);
     setInterval(() => {
       evIdx++; renderEventBar();
+      if ($("page-events").classList.contains("active") && evLive().length > 1 && evIdx % 5 === 0) { evHero++; renderEventsPage(); } // 행사가 여러 개면 40초마다 다음 행사
       if (notices.length > 1) { noticeIdx = (noticeIdx + 1) % Math.min(notices.length, 6); renderNotice(); }
       const tick = OFFLINE ? notices.length : econ.length;
       if (tick > 1) { econIdx = (econIdx + 1) % tick; renderEconomy(); }
