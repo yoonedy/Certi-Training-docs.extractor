@@ -1178,10 +1178,12 @@
         .map(([k, t]) => `<div class="evh-i">${ICON[k]}<span>${esc(t)}</span></div>`).join("");
       const rest = L.slice(1, 6);
       el.classList.toggle("solo", !rest.length);
+      el.classList.toggle("cine", params.get("evstyle") === "dark" || CFG.events_style === "dark"); // 어두운 디자인
       el.innerHTML = `<article class="evh ${h.kind}">
           <div class="evh-deco"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="arc"></i></div>
           <div class="evh-top"><span class="evh-brand">ABB KOREA · AUEN</span><span class="evh-k">${EV_KIND[h.kind] || "행사"}</span></div>
           <div class="evh-main">
+            <div class="evh-eyebrow">${esc((EV_HELLO[h.kind] || EV_HELLO.etc).toUpperCase())} <em>·</em> ${evWhen(h)}</div>
             <div class="evh-hello">${EV_HELLO[h.kind] || EV_HELLO.etc}</div>
             <h2 class="evh-t">${esc(h.title)}</h2>
             ${!h.memo ? "" : ["welcome", "farewell", "birthday"].includes(h.kind) ? `<div class="evh-people">${evPeople(h.memo)}</div>` // 사람이 주인공인 행사만 사람 카드

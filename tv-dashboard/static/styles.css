@@ -387,6 +387,37 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .evh-i:last-child, .evh-i:nth-last-child(2) { border-right: 0; }
 .evh-i svg { width: 26px; height: 26px; fill: none; stroke: var(--k); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .evh-i.dday { margin-left: auto; margin-right: 0; padding-right: 0; border: 0; color: var(--k); font-weight: 800; font-size: 26px; }
+.evh-eyebrow { display: none; }
+/* 어두운 디자인 (config "events_style": "dark") — 가운데 정렬, 큰 흰 제목, 포인트 색 한 가지 */
+#page-events.cine { background: #07080b; }
+#page-events.cine .evh { --k2: #ff6a3d; background: radial-gradient(1200px 520px at 50% 118%, color-mix(in srgb, var(--k) 55%, transparent), transparent 70%),
+  repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px), #0e1016;
+  border-color: #1d2029; box-shadow: none; text-align: center; align-items: center; padding: 0 80px; }
+#page-events.cine .evh.welcome { --k: #19b47a; --k2: #5ee6ac; } #page-events.cine .evh.farewell { --k: #8a5cff; --k2: #b9a1ff; }
+#page-events.cine .evh.dinner { --k: #ff6a1f; --k2: #ff9a5c; } #page-events.cine .evh.birthday { --k: #ff3d7f; --k2: #ff8fb5; }
+#page-events.cine .evh-deco, #page-events.cine .evh-top, #page-events.cine .evh-hello { display: none; }
+#page-events.cine .evh-main { align-items: center; max-width: none; width: 100%; }
+#page-events.cine .evh-eyebrow { display: block; font-size: 26px; font-weight: 800; letter-spacing: .28em; color: var(--k2); }
+#page-events.cine .evh-eyebrow em { font-style: normal; margin: 0 10px; opacity: .6; }
+#page-events.cine .evh-t { margin-top: 26px; color: #fff; font-size: 96px; letter-spacing: -.02em; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
+#page-events.cine:not(.solo) .evh-t { font-size: 76px; }
+#page-events.cine .evh-t::after { content: ""; display: block; width: 72px; height: 3px; margin: 34px auto 0; background: var(--k2); }
+#page-events.cine .evh-people { justify-content: center; margin-top: 44px; }
+#page-events.cine .evp { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); box-shadow: none; text-align: left; }
+#page-events.cine .evp b { color: #fff; }
+#page-events.cine .evp span { color: #a9afbd; }
+#page-events.cine .evh-note { color: #c9ceda; border: 0; padding: 0; }
+#page-events.cine .evh-foot { justify-content: center; background: transparent; border-color: rgba(255,255,255,.1); width: calc(100% + 160px); }
+#page-events.cine .evh-i { color: #c9ceda; border-color: rgba(255,255,255,.14); }
+#page-events.cine .evh-i svg { stroke: var(--k2); }
+#page-events.cine .evh-i.dday { display: none; }
+#page-events.cine .evh-i:nth-last-child(2) { margin-right: 0; padding-right: 0; }
+#page-events.cine .evs { background: #0e1016; border-color: #1d2029; }
+#page-events.cine .evs h3 { color: #fff; }
+#page-events.cine .evs .ev { background: #151821; border-color: #232733; }
+#page-events.cine .evs .ev-d { background: #1d212c; }
+#page-events.cine .evs .ev-n { color: #fff; }
+#page-events.cine .evs .ev-m { color: #a9afbd; }
 .evs { min-height: 0; }
 .evs-list { flex: 1; min-height: 0; display: grid; align-content: start; gap: 12px; overflow: hidden; }
 .evs .ev { background: #fff; border: 1.5px solid #e6e9ef; padding: 14px 18px 14px 14px; }
