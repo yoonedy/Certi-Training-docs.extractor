@@ -1159,7 +1159,7 @@
       return `<div class="evp"><i>${esc(name.trim().charAt(0))}</i><div><b>${esc(name)}</b>${m ? `<span>${esc(m[2])}</span>` : ""}</div></div>`;
     }).join("");
   }
-  const EV_HELLO = { welcome: "Welcome aboard!", farewell: "Thank you & Farewell", dinner: "Team Dinner", birthday: "Happy Birthday", etc: "Team Event" };
+  const EV_HELLO = { welcome: "Welcome aboard", farewell: "Thank you & Farewell", dinner: "Team Dinner", birthday: "Happy Birthday", etc: "Team Event" };
   const ICON = {
     cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -1190,7 +1190,6 @@
               : `<p class="evh-note">${esc(h.memo)}</p>`}
           </div>
           <div class="evh-sub">${[when, h.time, h.place].filter(Boolean).map(esc).join("  ·  ")}${h.memo ? `<br>${h.memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => esc(t).replace(/\((.*)\)\s*$/, "<small>$1</small>")).join('<i class="sep"></i>')}` : ""}</div>
-          <svg class="evh-arrow" viewBox="0 0 48 24"><path d="M2 12h42M34 3l10 9-10 9"/></svg>
           <div class="evh-foot">${info}<div class="evh-i dday">${ICON.flag}<span>${evWhen(h)}</span></div></div>
           ${L.length > 1 ? `<div class="evh-dots">${L.map((_, k) => `<i class="${k === evHero % L.length ? "on" : ""}"></i>`).join("")}</div>` : ""}
         </article>`;
