@@ -1189,6 +1189,8 @@
             ${!h.memo ? "" : ["welcome", "farewell", "birthday"].includes(h.kind) ? `<div class="evh-people">${evPeople(h.memo)}</div>` // 사람이 주인공인 행사만 사람 카드
               : `<p class="evh-note">${esc(h.memo)}</p>`}
           </div>
+          <div class="evh-sub">${[when, h.time, h.place].filter(Boolean).map(esc).join("  ·  ")}${h.memo ? `<br>${h.memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => esc(t).replace(/\((.*)\)\s*$/, "<small>$1</small>")).join('<i class="sep"></i>')}` : ""}</div>
+          <svg class="evh-arrow" viewBox="0 0 48 24"><path d="M2 12h42M34 3l10 9-10 9"/></svg>
           <div class="evh-foot">${info}<div class="evh-i dday">${ICON.flag}<span>${evWhen(h)}</span></div></div>
           ${L.length > 1 ? `<div class="evh-dots">${L.map((_, k) => `<i class="${k === evHero % L.length ? "on" : ""}"></i>`).join("")}</div>` : ""}
         </article>`;
