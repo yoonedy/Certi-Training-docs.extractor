@@ -560,6 +560,10 @@
       const el = placeEl(warnHTML(model.overloaded, t.getMonth() + 1), COL.right);
       el.style.pointerEvents = "auto"; el.onclick = () => openLoad(model.overloaded, t.getMonth() + 1);   // 누르면 누가 어느 현장에 겹치는지
       fixed.right.push({ el, h: el.offsetHeight });
+    } else { // 부하가 없을 때도 자리는 그대로 두고 안내만
+      const el = placeEl(`<div class="card warn none"><div class="head">${t.getMonth() + 1}월 현장 부하 경고</div>
+        <div class="none-txt">현장 부하가 생기면 여기에 표시됩니다</div></div>`, COL.right);
+      fixed.right.push({ el, h: el.offsetHeight });
     }
 
     for (const it of items) it.side = !it.pin || it.pin.x >= 960 ? "right" : "left";

@@ -498,6 +498,10 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 .card.warn .head { color: var(--imminent); display: flex; align-items: center; gap: 8px; }
 .card.warn .head::before { content: "⚠"; font-size: 22px; line-height: 1; }
 .card.warn .level { background: var(--imminent); }
+.card.warn.none { border: 2px dashed #cfd5df; background: #fafbfc; box-shadow: none; }
+.card.warn.none .head { color: var(--ink-3); }
+.card.warn.none .head::before { content: "✓"; font-size: 18px; color: #1f9d55; }
+.card.warn.none .none-txt { font-size: 17px; font-weight: 600; color: var(--ink-3); }
 .card.warn .level.EXTREME { background: #9e0f22; animation: warnPulse 1.6s ease-in-out infinite; }
 .card.warn .who { color: var(--ink); }
 @keyframes warnPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(158, 15, 34, .45); } 50% { box-shadow: 0 0 0 6px rgba(158, 15, 34, 0); } }
