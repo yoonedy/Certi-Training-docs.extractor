@@ -436,8 +436,22 @@ body.offline .info-col:last-child { grid-template-rows: 210px 1fr; }
 #page-events.cine .evh-eyebrow em { margin: 0 8px; }
 #page-events.cine .evh-t { margin-top: 14px; font-size: 112px; line-height: 1.12; letter-spacing: -.01em; }
 #page-events.cine .evh-sub { display: block; margin-top: 40px; font-size: 42px; line-height: 1.75; font-weight: 600; color: #d7d9de; white-space: pre-wrap; }
-#page-events.cine .evh-sub small { font-size: 32px; font-weight: 500; color: #8e939d; margin-left: 10px; }
-#page-events.cine .evh-sub .sep { display: inline-block; width: 2px; height: 32px; background: #4a4d55; margin: 0 34px; vertical-align: -2px; }
+#page-events.cine .evh-sub .pp { margin-top: 22px; line-height: 1.6; }
+#page-events.cine .evh-sub .pp div { font-size: 46px; font-weight: 700; color: #fff; }
+#page-events.cine .evh-sub small { font-size: 32px; font-weight: 500; color: #9aa0aa; margin-left: 16px; }
+#page-events.cine .evh-sub .memo { margin-top: 14px; }
+.evh > .evh-dots { position: absolute; }
+/* 하얀 배경 (기본) */
+#page-events.cine.light .evh { --k: #0f8a5f; background: radial-gradient(1100px 520px at 50% 108%, color-mix(in srgb, var(--k) 16%, transparent), transparent 70%),
+  radial-gradient(1400px 700px at 50% 45%, #ffffff 55%, #f1f3f6 100%); }
+#page-events.cine.light .evh.welcome { --k: #0f8a5f; } #page-events.cine.light .evh.farewell { --k: #6a3fd0; }
+#page-events.cine.light .evh.dinner { --k: #d46400; } #page-events.cine.light .evh.birthday { --k: #d0336b; } #page-events.cine.light .evh.etc { --k: #2f6fd8; }
+#page-events.cine.light .evh-t { color: #14171f; text-shadow: none; }
+#page-events.cine.light .evh-sub { color: #5b6273; }
+#page-events.cine.light .evh-sub .pp div { color: #14171f; }
+#page-events.cine.light .evh-sub small { color: #8a91a1; }
+#page-events.cine.light .evh-dots i { background: #d6dbe3; } #page-events.cine.light .evh-dots i.on { background: var(--k); }
+#page-events.cine .evh-sub .sep-unused { display: inline-block; width: 2px; height: 32px; background: #4a4d55; margin: 0 34px; vertical-align: -2px; }
 #page-events.cine .evh-arrow { display: block; width: 64px; height: 32px; margin-top: 40px; fill: none; stroke: var(--k); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #page-events.cine .evh-dots { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: 110px; }
 .evs { min-height: 0; }

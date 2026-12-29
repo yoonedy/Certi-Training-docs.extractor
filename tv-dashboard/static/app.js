@@ -1182,7 +1182,8 @@
       const info = [["cal", when], ["clock", h.time], ["pin", h.place]].filter((x) => x[1])
         .map(([k, t]) => `<div class="evh-i">${ICON[k]}<span>${esc(t)}</span></div>`).join("");
       el.classList.add("solo");
-      el.classList.toggle("cine", params.get("evstyle") === "dark" || CFG.events_style === "dark"); // 어두운 디자인
+      const dark = (params.get("evstyle") || CFG.events_style) === "dark";
+      el.classList.add("cine"); el.classList.toggle("light", !dark); // 기본: 하얀 배경 가운데 정렬 · "events_style": "dark"면 어두운 배경
       el.innerHTML = `<article class="evh ${h.kind}">
           <div class="evh-deco"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="arc"></i></div>
           <div class="evh-top"><span class="evh-brand">ABB KOREA · AUEN</span><span class="evh-k">${EV_KIND[h.kind] || "행사"}</span></div>
@@ -1193,7 +1194,9 @@
             ${!h.memo ? "" : ["welcome", "farewell", "birthday"].includes(h.kind) ? `<div class="evh-people">${evPeople(h.memo)}</div>` // 사람이 주인공인 행사만 사람 카드
               : `<p class="evh-note">${esc(h.memo)}</p>`}
           </div>
-          <div class="evh-sub">${[when, h.time, h.place].filter(Boolean).map(esc).join("  ·  ")}${h.memo ? `<br>${h.memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => esc(t).replace(/\((.*)\)\s*$/, "<small>$1</small>")).join('<i class="sep"></i>')}` : ""}</div>
+          <div class="evh-sub">${[when, h.time, h.place].filter(Boolean).map(esc).join("  ·  ")}${h.memo ? (["welcome", "farewell", "birthday"].includes(h.kind)
+            ? `<div class="pp">${h.memo.split(/\s*[·•\n]\s*/).filter(Boolean).map((t) => `<div>${esc(t).replace(/\((.*)\)\s*$/, "<small>$1</small>")}</div>`).join("")}</div>` // 한 사람씩 한 줄
+            : `<div class="memo">${esc(h.memo)}</div>`) : ""}</div>
           <div class="evh-foot">${info}<div class="evh-i dday">${ICON.flag}<span>${evWhen(h)}</span></div></div>
           ${L.length > 1 ? `<div class="evh-dots">${L.map((_, k) => `<i class="${k === evHero % L.length ? "on" : ""}"></i>`).join("")}</div>` : ""}
         </article>`;
