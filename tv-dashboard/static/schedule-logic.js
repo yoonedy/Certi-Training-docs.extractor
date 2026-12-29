@@ -163,7 +163,7 @@
     }
 
     // 2) 엔지니어 현장 부하 = 2페이지 현황판의 '이번 달' 칸과 같은 기준
-    //    (그 달에 현장작업·연간계약이 걸친 엑셀 줄 수, 호기(2CC·3CC…)도 한 줄씩 셈, PM 제외)
+    //    (그 달에 현장작업이 걸친 엑셀 줄 수 · 연간계약 제외, 호기(2CC·3CC…)도 한 줄씩 셈, PM 제외)
     const month = buildBoard(projects, cfg, today, 1).load[0];
     const overloaded = month.people.map((w) => {
       const items = w.projects.map((r) => {
@@ -205,8 +205,8 @@
 
   // 현황판 막대가 놓이는 줄: ABB work / FAT·납품 / 현장작업
   const BOARD_LANE = { abb: 0, fat: 1, del: 1, site: 2 };
-  // 월별 부하: 지도 '현장 부하 경고'와 같은 기준 — 현장작업 + 진행 중인 연간계약 (ENG 기준)
-  const countsForLoad = (r, ph) => ph.key === "site" || (r.st.annual && ph.key === "abb");
+  // 월별 부하: 지도 '현장 부하 경고'와 같은 기준 — 현장작업만 (연간계약은 세지 않음, ENG 기준)
+  const countsForLoad = (r, ph) => ph.key === "site" && !r.st.annual;
 
   /**
    * @param months  표시할 개월 수 (이번 달부터)
@@ -249,7 +249,7 @@
       rows.push({ ...p, st, phases, progress, pm: p.members[0] || "", eng: p.members.slice(1) });
     }
 
-    // 월별 엔지니어 부하: 그 달에 현장작업·연간계약이 걸친 프로젝트 수
+    // 월별 엔지니어 부하: 그 달에 현장작업이 걸친 프로젝트 수 (연간계약 제외)
     const load = monthList.map((mo, k) => {
       const ms = new Date(mo.y, mo.m - 1, 1), me = new Date(mo.y, mo.m, 0);
       const count = new Map(), projs = new Map();
