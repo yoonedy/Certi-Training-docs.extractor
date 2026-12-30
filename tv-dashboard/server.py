@@ -591,11 +591,42 @@ def folder_summary(folder):
     return f"하위 폴더 {dirs}개 · 파일 {sum(kinds.values())}개" + (f" ({top})" if top else "")
 
 
+def menu_target_week(rule, now=None):
+    """지금 보여줄 주의 월요일. 금요일 18시(menu_switch 설정)가 지나면 다음 주 식단표를 보여줌"""
+    now = now or dt.datetime.now()
+    monday = now.date() - dt.timedelta(days=now.weekday())
+    sw, hour = int(rule.get("switch_weekday", 4)), int(rule.get("switch_hour", 18))
+    if rule.get("enabled") is not False and (now.weekday() > sw or (now.weekday() == sw and now.hour >= hour)):
+        monday += dt.timedelta(days=7)
+    return monday
+
+
+def menu_by_week(base, folders, rule, n=12):
+    """영양사가 몇 주치를 한꺼번에 올려도 그림 속 날짜를 읽어 이번 주(금 18시 뒤엔 다음 주) 식단표를 고름.
+    보여줄 주가 아직 없으면 이번 주 것, 그것도 없으면 None (→ 예전처럼 가장 최근 그림)"""
+    roots = [r for r in folders if r.exists()]
+    files = sorted((f for r in roots for f in r.rglob("*") if f.is_file() and f.suffix.lower() in IMAGE_EXT),
+                   key=lambda p: p.stat().st_mtime, reverse=True)
+    weeks = {}
+    for f in [f for f in files[:40] if looks_like_menu(f)][:n]:
+        crop = table_crop(f)
+        if crop and crop.get("week_start"):
+            weeks.setdefault(crop["week_start"], f)  # 같은 주가 여러 장이면 가장 최근 것
+    target = menu_target_week(rule)
+    this_week = dt.date.today() - dt.timedelta(days=dt.date.today().weekday())
+    pick = weeks.get(target.isoformat()) or weeks.get(this_week.isoformat())
+    if not pick:
+        return None
+    return {"name": pick.name, "rel": pick.relative_to(base).as_posix(),
+            "updated": dt.datetime.fromtimestamp(pick.stat().st_mtime).isoformat(timespec="minutes")}
+
+
 def get_menu(cfg):
     base, folders = menu_folders(cfg["menu_weekly_dir"])
     rule = cfg.get("menu_switch") or {}
-    weekly = latest_image(base, accept=looks_like_menu, roots=folders,
-                          ready=None if rule.get("enabled") is False else (lambda m: menu_ready_at(m, rule)))
+    weekly = menu_by_week(base, folders, rule) or latest_image(
+        base, accept=looks_like_menu, roots=folders,
+        ready=None if rule.get("enabled") is False else (lambda m: menu_ready_at(m, rule)))
     if weekly:
         weekly["url"] = "/files/menu-weekly/" + urllib.parse.quote(weekly["rel"])
         weekly["crop"] = table_crop(base / weekly["rel"])
